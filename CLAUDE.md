@@ -37,13 +37,13 @@ Compile before starting the game with Docker. `scripts/test.sh` runs all tests w
 - Avoid depending on shuffle order. Set hands and decks directly with `setCards`, `setDeck`, and related count setters; `BlackJackTest.game()` is an example.
 - Aim for at least 80% line coverage for each changed class. `BlackJackMain` is excluded because it uses `Scanner` and `System.exit`.
 - Existing tests record current behavior. Change their expected values only when the behavior is meant to change.
-- `judgesTheGame` records that a player-only natural 21 wins, while a dealer-only natural 21 ties when the player has a 3-or-more-card 21. Whether this behavior is intended is unconfirmed.
+- At 21 each, a natural (21 with two cards) beats a 21 with more cards, for the player and for the dealer. Two naturals tie. This matches `go_trumpcards`.
 
 ## File care
 
 - Java files in `src/` use CRLF line endings and tabs. Preserve both. New files use LF.
 - Do not commit generated files. Maven writes to `target/`, Eclipse to `bin/`, and Doxygen to `Doxygen/html/`; all are ignored.
-- `.github/workflows/api-docs.yml` generates the API documentation from `Doxygen/Doxyfile.doxy` and publishes it to https://yuta-yoshinaga.github.io/java_trumpcards/ on every push to `develop`. Pull requests to `develop` only check that it can be generated.
+- `.github/workflows/api-docs.yml` generates the API documentation from `Doxygen/Doxyfile.doxy` and publishes it to https://yuta-yoshinaga.github.io/java_trumpcards/ on every push to `develop`. Pull requests to `develop` only check that it can be generated. Missing class, member, parameter, or return descriptions make generation fail.
 - Files in the shared-hooks manifest are copies from `go_trumpcards`. Fix them in the source repository, then run `scripts/shared-hooks.sh sync <sha>`.
 - Keep Java-specific checks in `.claude/hooks/java-commit-gate.sh`.
 
@@ -54,7 +54,7 @@ Compile before starting the game with Docker. `scripts/test.sh` runs all tests w
 - `dele-receipt` does not check Java changes and still reports `ok`. Run `scripts/check.sh` after a delegated change.
 - Renovate opens pull requests against `develop` every Monday from 00:00 to 09:00 Asia/Tokyo, waits 7 days after release, and never automerges. JDK versions in `scripts/mvn.sh` (`jdk`), `pom.xml` (`release`), and `CLAUDE.md` must be changed together by hand; Renovate does not check them. Updates to `release-tag.yml` and `api-docs.yml` come in a separate pull request because pull request checks do not run the release or the deployment.
 - `develop` and `master` are protected by a GitHub ruleset: no deletion or force push, and changes need a pull request that passes `Hook Tests` and `Java Tests`.
-- Every push to `master` creates a version tag and a GitHub release (`release-tag.yml`). Commit types decide the version: `feat` raises the minor version, a `BREAKING CHANGE:` footer the major version, and anything else the patch version.
+- Every push to `master` creates a `v`-prefixed version tag and a GitHub release (`release-tag.yml`, kept identical to `reversinodejs`). Tags without `v` are ignored, so keep `v1.0.4` as the starting point (on the same commit as `1.0.4`). Commit types decide the version: `feat` raises the minor version, a `BREAKING CHANGE:` footer the major version, and anything else the patch version.
 - Pushes, pull request creation, and merges require the user's explicit instruction in the current session.
 
 ## Commit message format

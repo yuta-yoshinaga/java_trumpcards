@@ -66,7 +66,7 @@ class BlackJackTest {
 		assertEquals(5, new BlackJack().getScore(cards("2 3 10"), 2));
 	}
 
-	// The last two rows differ on purpose: only the player's natural beats a drawn 21.
+	// A natural (21 with two cards) beats a drawn 21, for either side.
 	@ParameterizedTest
 	@CsvSource({
 			"10 10 2, 10 10 5, -1",
@@ -78,7 +78,7 @@ class BlackJackTest {
 			"7 7 7, 5 6 10, 0",
 			"1 13, 1 12, 0",
 			"1 13, 7 7 7, 1",
-			"7 7 7, 1 13, 0",
+			"7 7 7, 1 13, -1",
 	})
 	void judgesTheGame(String player, String dealer, int expected) {
 		assertEquals(expected, game(player, dealer, null).gameJudgment());

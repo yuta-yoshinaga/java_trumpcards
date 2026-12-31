@@ -25,7 +25,7 @@ import java.util.Collections;
 ///
 ////////////////////////////////////////////////////////////////////////////////
 public class TrumpCards {
-	public static final int DEF_CARD_CNT = (13 * 4);
+	public static final int DEF_CARD_CNT = (13 * 4); //!< ジョーカーを除くカード枚数
 	private ArrayList<Card> deck; //!< 山札
 	private int deckDrowCnt; //!< 山札配った枚数
 	private int deckCnt; //!< 山札枚数
@@ -33,8 +33,7 @@ public class TrumpCards {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			コンストラクタ
 	///	@fn				public TrumpCards(int jokerCnt)
-	///	@param[in]		int jokerCnt		ジョーカー枚数
-	///	@return			ありません
+	///	@param[in]		jokerCnt		ジョーカー枚数
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -60,8 +59,7 @@ public class TrumpCards {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setDeck(ArrayList<Card> deck)
-	///	@param[in]		ArrayList<Card> deck	山札
-	///	@return			ありません
+	///	@param[in]		deck	山札
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -85,8 +83,7 @@ public class TrumpCards {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setDeckDrowCnt(int deckDrowCnt)
-	///	@param[in]		int deckDrowCnt	山札配った枚数
-	///	@return			ありません
+	///	@param[in]		deckDrowCnt	山札配った枚数
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -110,8 +107,7 @@ public class TrumpCards {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setDeckCnt(int deckCnt)
-	///	@param[in]		int deckCnt	山札枚数
-	///	@return			ありません
+	///	@param[in]		deckCnt	山札枚数
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -123,7 +119,6 @@ public class TrumpCards {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			カード初期化
 	///	@fn				private void cardsInit()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -161,7 +156,6 @@ public class TrumpCards {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			山札初期化
 	///	@fn				private void deckInit()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -174,7 +168,6 @@ public class TrumpCards {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			山札ドローフラグ初期化
 	///	@fn				private deckDrowFlagInit(): void
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -188,7 +181,6 @@ public class TrumpCards {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			山札シャッフル
 	///	@fn				public shuffle(): void
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
