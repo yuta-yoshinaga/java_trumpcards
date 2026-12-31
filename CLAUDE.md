@@ -35,7 +35,7 @@ Compile before starting the command-line game with Docker. `docker run -p 8080:8
 - `FrontController` is the servlet for the browser version. `POST /FrontController` takes `func=state|reset|hit|stand` and keeps the game only in the session. A session without a game gets a new one, and the reply says so with `newGame`.
 - `GameView` builds the reply. Until the game ends it leaves out the dealer's second card and score, so never turn `BlackJack`, `Player`, or `TrumpCards` into JSON directly and never put a game in a cookie.
 - `CrossSiteFilter`, `NoCacheFilter`, `SecureHeadersFilter`, and `SessionCookieListener` protect requests and set headers.
-- `WebContent/` is the page. `js/func.js` only draws replies; rules stay in Java. jQuery, Bootstrap, and the themes are copies of the files in `reversijava`.
+- `WebContent/` is the page. `js/func.js` only draws replies; rules stay in Java. jQuery, Bootstrap, and the themes are copies of the files in `reversijava`. Card images are CC0 copies from `go_trumpcards`; record the source and license of any image in `WebContent/images/README.md`.
 
 ## Testing
 
