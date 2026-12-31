@@ -51,7 +51,7 @@ Compile before starting the game with Docker. `scripts/test.sh` runs all tests w
 
 - `develop` is the default branch and pull request target.
 - `java-commit-gate.sh` checks the staged index when a command runs `git commit` by itself. If staged Java files or `pom.xml` are present, it copies the staged index to a temporary directory and runs `scripts/test.sh` there; Docker is required. Compound commit commands are blocked when Java changes are staged or unstaged, so stage changes and run the commit command by itself.
-- `dele-receipt` runs `.claude/receipt-check.sh`.
+- `dele-receipt` does not check Java changes and still reports `ok`. Run `scripts/check.sh` after a delegated change.
 - Pushes, pull request creation, and merges require the user's explicit instruction in the current session.
 
 ## Commit message format
