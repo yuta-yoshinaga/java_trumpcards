@@ -2,8 +2,8 @@
     'use strict';
 
     var themes = [
-        'Cerulean', 'Cosmo', 'Cyborg', 'Darkly', 'Flatly', 'Journal', 'Lumen',
-        'Paper', 'Readable', 'Sandstone', 'Simplex', 'Slate', 'Solar',
+        'Cerulean', 'Cosmo', 'Cyborg', 'Darkly', 'Flatly', 'Journal', 'Litera',
+        'Lumen', 'Materia', 'Sandstone', 'Simplex', 'Slate', 'Solar',
         'Spacelab', 'Superhero', 'United', 'Yeti'
     ];
     var themeKey = 'java_trumpcards.theme';
@@ -12,12 +12,14 @@
     var gameEnd = false;
 
     function validTheme(value) {
+        var legacyThemes = { Paper: 'Materia', Readable: 'Litera' };
+        value = legacyThemes[value] || value;
         return themes.indexOf(value) !== -1 ? value : 'Darkly';
     }
 
     function setTheme(theme) {
         currentTheme = validTheme(theme);
-        $('#theme-css').attr('href', './css/theme/' + currentTheme + '/bootstrap.min.css');
+        $('#theme-css').attr('href', $('#theme-css').attr('href').replace(/\/[^/]+\/bootstrap\.min\.css$/, '/' + currentTheme.toLowerCase() + '/bootstrap.min.css'));
     }
 
     function setButtons(busy) {
@@ -33,7 +35,7 @@
         var letters = { 1: 's', 2: 'c', 3: 'h', 4: 'd' };
         var value = Number(card.value);
         var type = Number(card.type);
-        var image = $('<img>').addClass('img-responsive').attr('alt', hidden ? '裏向きのカード' : suits[type] + 'の' + value);
+        var image = $('<img>').addClass('img-fluid').attr('alt', hidden ? '裏向きのカード' : suits[type] + 'の' + value);
         if (hidden) {
             image.attr('src', './images/z01.png');
         } else {
@@ -45,8 +47,8 @@
     function renderHand(title, hand, hideDealerCard) {
         var section = $('<section>').addClass('hand');
         var heading = $('<div>').addClass('hand-heading');
-        heading.append($('<h3>').addClass('card-header').text(title + '手札'));
-        heading.append($('<h3>').addClass('card-header').text('スコア ' + (hand.score === null ? '' : hand.score)));
+        heading.append($('<h3>').addClass('hand-title').text(title + '手札'));
+        heading.append($('<h3>').addClass('hand-title').text('スコア ' + (hand.score === null ? '' : hand.score)));
         section.append(heading);
 
         var cards = $('<div>').addClass('cards');
@@ -103,7 +105,7 @@
     function selectTheme(theme) {
         var selected = validTheme(theme);
         var input = $('#theme input[value="' + selected + '"]');
-        input.prop('checked', true).parent().addClass('active').siblings().removeClass('active');
+        input.prop('checked', true);
     }
 
     $(function () {

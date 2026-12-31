@@ -6,6 +6,9 @@
   <packaging>war</packaging>
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <jquery.version>4.1.0</jquery.version>
+    <bootstrap.version>5.3.9</bootstrap.version>
+    <bootswatch.version>5.3.8</bootswatch.version>
   </properties>
   <build>
     <sourceDirectory>src</sourceDirectory>
@@ -27,6 +30,13 @@
         <configuration>
           <warSourceDirectory>WebContent</warSourceDirectory>
           <failOnMissingWebXml>false</failOnMissingWebXml>
+          <webResources>
+            <resource>
+              <directory>WebContent</directory>
+              <includes><include>index.html</include></includes>
+              <filtering>true</filtering>
+            </resource>
+          </webResources>
         </configuration>
       </plugin>
       <plugin>
@@ -63,6 +73,24 @@
     </plugins>
   </build>
   <dependencies>
+    <dependency>
+      <groupId>org.webjars</groupId>
+      <artifactId>jquery</artifactId>
+      <version>${jquery.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.webjars.npm</groupId>
+      <artifactId>bootstrap</artifactId>
+      <version>${bootstrap.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.webjars.npm</groupId>
+      <artifactId>bootswatch</artifactId>
+      <version>${bootswatch.version}</version>
+      <scope>runtime</scope>
+    </dependency>
     <dependency>
       <groupId>net.arnx</groupId>
       <artifactId>jsonic</artifactId>

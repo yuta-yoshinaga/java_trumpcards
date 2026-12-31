@@ -16,6 +16,12 @@
       "groupSlug": "non-major"
     },
     {
+      "description": "Group the page library updates",
+      "matchPackageNames": ["org.webjars:jquery", "org.webjars.npm:bootstrap", "org.webjars.npm:bootswatch"],
+      "groupName": "page libraries",
+      "groupSlug": "page-libraries"
+    },
+    {
       "description": "Pull request checks do not run the release or the deployment, so a person must read the changes before merging",
       "matchFileNames": [".github/workflows/release-tag.yml", ".github/workflows/api-docs.yml"],
       "groupName": "actions not covered by CI",
