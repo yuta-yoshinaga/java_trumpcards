@@ -43,7 +43,7 @@ Compile before starting the game with Docker. `scripts/test.sh` runs all tests w
 
 - Java files in `src/` use CRLF line endings and tabs. Preserve both. New files use LF.
 - Do not commit generated files. Maven writes to `target/`, Eclipse to `bin/`, and Doxygen to `Doxygen/html/`; all are ignored.
-- `.github/workflows/api-docs.yml` generates the API documentation from `Doxygen/Doxyfile.doxy` and publishes it to https://yuta-yoshinaga.github.io/java_trumpcards/ on every push to `develop`. Pull requests to `develop` only check that it can be generated.
+- `.github/workflows/api-docs.yml` generates the API documentation from `Doxygen/Doxyfile.doxy` and publishes it to https://yuta-yoshinaga.github.io/java_trumpcards/ on every push to `develop`. Pull requests to `develop` only check that it can be generated. Missing class, member, parameter, or return descriptions make generation fail.
 - Files in the shared-hooks manifest are copies from `go_trumpcards`. Fix them in the source repository, then run `scripts/shared-hooks.sh sync <sha>`.
 - Keep Java-specific checks in `.claude/hooks/java-commit-gate.sh`.
 

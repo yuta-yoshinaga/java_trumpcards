@@ -31,7 +31,6 @@ public class Player {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			コンストラクタ
 	///	@fn				public Player()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -57,8 +56,7 @@ public class Player {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setCards(ArrayList<Card> cards)
-	///	@param[in]		ArrayList<Card> cards プレイヤーカード
-	///	@return			ありません
+	///	@param[in]		cards プレイヤーカード
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -82,8 +80,7 @@ public class Player {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setCardsCnt(int cardsCnt)
-	///	@param[in]		int cardsCnt プレイヤーカード枚数
-	///	@return			ありません
+	///	@param[in]		cardsCnt プレイヤーカード枚数
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -107,8 +104,7 @@ public class Player {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setScore(int score)
-	///	@param[in]		int score プレイヤースコア
-	///	@return			ありません
+	///	@param[in]		score プレイヤースコア
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///

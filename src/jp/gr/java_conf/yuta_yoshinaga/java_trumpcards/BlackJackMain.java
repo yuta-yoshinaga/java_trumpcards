@@ -29,8 +29,7 @@ public class BlackJackMain {
 	////////////////////////////////////////////////////////////////////////////////
 	/// @brief メインメソッド
 	/// @fn public static void main(String[] args)
-	/// @param[in] String[] args
-	/// @return ありません
+	/// @param[in] args コマンドライン引数
 	/// @author Yuta Yoshinaga
 	/// @date 2019.04.27
 	///
@@ -85,21 +84,20 @@ public class BlackJackMain {
 	///
 	////////////////////////////////////////////////////////////////////////////////
 	public class ConstSentence {
-		private final static String DASHED_LINE = "----------";
-		private final static String DEALER_SCORE = "dealer score ";
-		private final static String PLAYER_SCORE = "player score ";
-		private final static String COMMA = ",";
-		private final static String ASTERISK = "*";
-		private final static String WIN_MESSEGE = "You are the winner.";
-		private final static String DRAW_MESSEGE = "It is a draw.";
-		private final static String LOSE_MESSEGE = "It is your loss.";
+		private final static String DASHED_LINE = "----------"; //!< 区切り線
+		private final static String DEALER_SCORE = "dealer score "; //!< ディーラースコア表示
+		private final static String PLAYER_SCORE = "player score "; //!< プレイヤースコア表示
+		private final static String COMMA = ","; //!< カード区切り文字
+		private final static String ASTERISK = "*"; //!< 非表示カード記号
+		private final static String WIN_MESSEGE = "You are the winner."; //!< 勝利メッセージ
+		private final static String DRAW_MESSEGE = "It is a draw."; //!< 引き分けメッセージ
+		private final static String LOSE_MESSEGE = "It is your loss."; //!< 敗北メッセージ
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
 	/// @brief ステータス表示
 	/// @fn public void showStatus(BlackJack blackJack)
-	/// @param[in] BlackJack blackJack
-	/// @return ありません
+	/// @param[in] blackJack ブラックジャックゲーム
 	/// @author Yuta Yoshinaga
 	/// @date 2019.04.27
 	///
@@ -150,7 +148,7 @@ public class BlackJackMain {
 	////////////////////////////////////////////////////////////////////////////////
 	/// @brief カード情報文字列取得
 	/// @fn public String getCardStr(Card card)
-	/// @param[in] Card card
+	/// @param[in] card カード
 	/// @return カード情報文字列取得
 	/// @author Yuta Yoshinaga
 	/// @date 2019.04.27

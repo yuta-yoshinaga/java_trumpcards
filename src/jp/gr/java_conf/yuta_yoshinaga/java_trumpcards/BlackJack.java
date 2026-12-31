@@ -24,7 +24,7 @@ import java.util.ArrayList;
 ///
 ////////////////////////////////////////////////////////////////////////////////
 public class BlackJack {
-	public static final int DEF_SHUFFLE_CNT = 10;
+	public static final int DEF_SHUFFLE_CNT = 10; //!< 山札シャッフル回数
 	private TrumpCards trumpCards; //!< トランプカード
 	private Player player; //!< プレイヤー
 	private Player dealer; //!< ディーラー
@@ -33,7 +33,6 @@ public class BlackJack {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			コンストラクタ
 	///	@fn				public BlackJack()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -60,8 +59,7 @@ public class BlackJack {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setTrumpCards(TrumpCards trumpCards)
-	///	@param[in]		TrumpCards trumpCards	トランプカード
-	///	@return			ありません
+	///	@param[in]		trumpCards	トランプカード
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -85,8 +83,7 @@ public class BlackJack {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setPlayer(Player player)
-	///	@param[in]		Player player	プレイヤー
-	///	@return			ありません
+	///	@param[in]		player	プレイヤー
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -110,8 +107,7 @@ public class BlackJack {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setDealer(Player dealer)
-	///	@param[in]		Player dealer	ディーラー
-	///	@return			ありません
+	///	@param[in]		dealer	ディーラー
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -135,8 +131,7 @@ public class BlackJack {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setGameEndFlag(boolean gameEndFlag)
-	///	@param[in]		boolean gameEndFlag	ゲーム終了フラグ
-	///	@return			ありません
+	///	@param[in]		gameEndFlag	ゲーム終了フラグ
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -148,7 +143,6 @@ public class BlackJack {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			ゲーム初期化
 	///	@fn				public void gameInit()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -176,7 +170,6 @@ public class BlackJack {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			プレイヤーヒット
 	///	@fn				public void playerHit()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -194,7 +187,6 @@ public class BlackJack {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			プレイヤースタンド
 	///	@fn				public void playerStand()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -206,7 +198,6 @@ public class BlackJack {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			ディーラーヒット
 	///	@fn				private void dealerHit()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -231,7 +222,6 @@ public class BlackJack {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			ディーラースタンド
 	///	@fn				private void dealerStand()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -243,8 +233,8 @@ public class BlackJack {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			手札から現在のスコア取得
 	///	@fn				public int getScore(ArrayList<Card> cards,int cardsCnt)
-	///	@param[in]		ArrayList<Card> cards	手札
-	///	@param[in]		int cardsCnt			手札枚数
+	///	@param[in]		cards	手札
+	///	@param[in]		cardsCnt			手札枚数
 	///	@return			現在のスコア
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
