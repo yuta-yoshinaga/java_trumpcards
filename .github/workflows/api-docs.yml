@@ -37,7 +37,7 @@ jobs:
         working-directory: Doxygen
         run: |
           doxygen Doxyfile.doxy
-          # Warnings fail the build; the checks below also reject empty output.
+          # Old comments cause warnings, so only the checks below fail the build.
           test -s html/index.html
           test -s html/classjp_1_1gr_1_1java__conf_1_1yuta__yoshinaga_1_1java__trumpcards_1_1_black_jack.html
           compgen -G 'html/*_cgraph.png' >/dev/null
