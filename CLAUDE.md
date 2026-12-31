@@ -2,7 +2,7 @@
 
 ## Overview
 
-A Java 25 command-line Blackjack game. The host needs Docker, `jq`, and Python 3; Java and Maven are not required. Maven dependencies are cached under `~/.cache/java_trumpcards` (set `XDG_CACHE_HOME` to change the cache root).
+A Java 25 Blackjack game with a command-line version and a browser version. The host needs Docker, `jq`, and Python 3; Java and Maven are not required. Maven dependencies are cached under `~/.cache/java_trumpcards` (set `XDG_CACHE_HOME` to change the cache root).
 
 ## Requirements
 
@@ -18,10 +18,12 @@ scripts/hooks-test.sh
 scripts/check.sh
 scripts/shared-hooks.sh sync <sha> | check
 scripts/mvn.sh compile
+docker build -t java_trumpcards . && scripts/smoke-image.sh java_trumpcards
+docker run --rm -p 8080:8080 java_trumpcards
 docker run --rm -it -v "$PWD/target/classes:/app:ro" eclipse-temurin:25-jdk java -cp /app jp.gr.java_conf.yuta_yoshinaga.java_trumpcards.BlackJackMain
 ```
 
-Compile before starting the game with Docker. `scripts/test.sh` runs all tests when no selector is given.
+Compile before starting the command-line game with Docker. `docker run -p 8080:8080` serves the browser version at http://localhost:8080/. `scripts/test.sh` runs all tests when no selector is given.
 
 ## Architecture
 
@@ -30,6 +32,10 @@ Compile before starting the game with Docker. `scripts/test.sh` runs all tests w
 - `TrumpCards` creates and manages the deck, shuffles it with `Collections.shuffle`, and deals cards.
 - `BlackJack` owns the player, dealer, and deck; it initializes rounds, handles hit and stand, scores hands, and judges results.
 - `BlackJackMain` is the command-line entry point. It reads hit, stand, reset, and quit commands and displays game status.
+- `FrontController` is the servlet for the browser version. `POST /FrontController` takes `func=state|reset|hit|stand` and keeps the game only in the session. A session without a game gets a new one, and the reply says so with `newGame`.
+- `GameView` builds the reply. Until the game ends it leaves out the dealer's second card and score, so never turn `BlackJack`, `Player`, or `TrumpCards` into JSON directly and never put a game in a cookie.
+- `CrossSiteFilter`, `NoCacheFilter`, `SecureHeadersFilter`, and `SessionCookieListener` protect requests and set headers.
+- `WebContent/` is the page. `js/func.js` only draws replies; rules stay in Java. jQuery, Bootstrap, and the themes are copies of the files in `reversijava`.
 
 ## Testing
 
@@ -45,6 +51,7 @@ Compile before starting the game with Docker. `scripts/test.sh` runs all tests w
 - Do not commit generated files. Maven writes to `target/` and Doxygen to `Doxygen/html/`; both are ignored.
 - `.github/workflows/api-docs.yml` generates the API documentation from `Doxygen/Doxyfile.doxy` and publishes it to https://yuta-yoshinaga.github.io/java_trumpcards/ on every push to `develop`. Pull requests to `develop` only check that it can be generated. Missing class, member, parameter, or return descriptions make generation fail.
 - Files in the shared-hooks manifest are copies from `go_trumpcards`. Fix them in the source repository, then run `scripts/shared-hooks.sh sync <sha>`.
+- Keep new classes directly in the existing package: `coverage-gate` does not look into subpackages.
 - Keep Java-specific checks in `.claude/hooks/java-commit-gate.sh`.
 
 ## Git workflow
@@ -52,8 +59,8 @@ Compile before starting the game with Docker. `scripts/test.sh` runs all tests w
 - `develop` is the default branch and pull request target.
 - `java-commit-gate.sh` checks the staged index when a command runs `git commit` by itself. If staged Java files or `pom.xml` are present, it copies the staged index to a temporary directory and runs `scripts/test.sh` there; Docker is required. Compound commit commands are blocked when Java changes are staged or unstaged, so stage changes and run the commit command by itself.
 - `dele-receipt` does not check Java changes and still reports `ok`. Run `scripts/check.sh` after a delegated change.
-- Renovate opens pull requests against `develop` every Monday from 00:00 to 09:00 Asia/Tokyo, waits 7 days after release, and never automerges. JDK versions in `scripts/mvn.sh` (`jdk`), `pom.xml` (`release`), and `CLAUDE.md` must be changed together by hand; Renovate does not check them. Updates to `release-tag.yml` and `api-docs.yml` come in a separate pull request because pull request checks do not run the release or the deployment.
-- `develop` and `master` are protected by a GitHub ruleset: no deletion or force push, and changes need a pull request that passes `Hook Tests`, `Java Tests`, `Analyze (java-kotlin, none)`, `Analyze (javascript-typescript, none)`, and `CodeQL`. `develop` also requires `Build API Docs`, which does not run on pull requests to `master`.
+- Renovate opens pull requests against `develop` every Monday from 00:00 to 09:00 Asia/Tokyo, waits 7 days after release, and never automerges. JDK versions in `scripts/mvn.sh` (`jdk`), `pom.xml` (`release`), `Dockerfile`, and `CLAUDE.md` must be changed together by hand; Renovate does not check them. Updates to `release-tag.yml` and `api-docs.yml` come in a separate pull request because pull request checks do not run the release or the deployment.
+- `develop` and `master` are protected by a GitHub ruleset: no deletion or force push, and changes need a pull request that passes `Hook Tests`, `Java Tests`, `Deploy Image`, `Analyze (java-kotlin, none)`, `Analyze (javascript-typescript, none)`, and `CodeQL`. `develop` also requires `Build API Docs`, which does not run on pull requests to `master`.
 - Every push to `master` creates a `v`-prefixed version tag and a GitHub release (`release-tag.yml`, kept identical to `reversinodejs`). Tags without `v` are ignored, so keep `v1.0.4` as the starting point (on the same commit as `1.0.4`). Commit types decide the version: `feat` raises the minor version, a `BREAKING CHANGE:` footer the major version, and anything else the patch version.
 - Pushes, pull request creation, and merges require the user's explicit instruction in the current session.
 

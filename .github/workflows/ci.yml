@@ -30,3 +30,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/mvn.sh clean verify
+
+  deploy-image:
+    name: Deploy Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the image
+        run: docker build -t java_trumpcards .
+      - name: Smoke test the image
+        run: scripts/smoke-image.sh java_trumpcards

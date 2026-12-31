@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommitTypeAll(chore)"],
+  "extends": ["config:recommended", "docker:pinDigests", "helpers:pinGitHubActionDigests", ":semanticCommitTypeAll(chore)"],
   "baseBranchPatterns": ["develop"],
   "timezone": "Asia/Tokyo",
   "schedule": ["* 0-8 * * 1"],
@@ -20,6 +20,24 @@
       "matchFileNames": [".github/workflows/release-tag.yml", ".github/workflows/api-docs.yml"],
       "groupName": "actions not covered by CI",
       "groupSlug": "untested-actions"
+    },
+    {
+      "description": "Tomcat 11 also needs jakarta.servlet-api 6.1",
+      "matchPackageNames": ["com.heroku:webapp-runner"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Tomcat 10.1 implements Servlet 6.0",
+      "matchPackageNames": ["jakarta.servlet:jakarta.servlet-api"],
+      "allowedVersions": "<6.1"
+    },
+    {
+      "description": "A new JDK line also changes pom.xml and scripts/mvn.sh",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["eclipse-temurin", "maven"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }

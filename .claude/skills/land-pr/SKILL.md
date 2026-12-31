@@ -7,7 +7,7 @@ argument-hint: "<pr-number>"
 
 # Land PR
 
-The required checks are "Hook Tests" and "Java Tests".
+The required checks are "Hook Tests", "Java Tests", and "Deploy Image".
 
 A pending `renovate/stability-days` check does not block the gate because it only marks the age of a Renovate update.
 
