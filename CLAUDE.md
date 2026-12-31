@@ -37,7 +37,7 @@ Compile before starting the game with Docker. `scripts/test.sh` runs all tests w
 - Avoid depending on shuffle order. Set hands and decks directly with `setCards`, `setDeck`, and related count setters; `BlackJackTest.game()` is an example.
 - Aim for at least 80% line coverage for each changed class. `BlackJackMain` is excluded because it uses `Scanner` and `System.exit`.
 - Existing tests record current behavior. Change their expected values only when the behavior is meant to change.
-- `judgesTheGame` records that a player-only natural 21 wins, while a dealer-only natural 21 ties when the player has a 3-or-more-card 21. Whether this behavior is intended is unconfirmed.
+- At 21 each, a natural (21 with two cards) beats a 21 with more cards, for the player and for the dealer. Two naturals tie. This matches `go_trumpcards`.
 
 ## File care
 
