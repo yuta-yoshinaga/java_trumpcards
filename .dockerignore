@@ -8,3 +8,4 @@ target
 test
 docs
 *.md
+e2e
