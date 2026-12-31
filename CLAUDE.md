@@ -50,6 +50,8 @@ Compile before starting the command-line game with Docker. `docker run -p 8080:8
 - Java files in `src/` use CRLF line endings and tabs. Preserve both. New files use LF.
 - Do not commit generated files. Maven writes to `target/` and Doxygen to `Doxygen/html/`; both are ignored.
 - `.github/workflows/api-docs.yml` generates the API documentation from `Doxygen/Doxyfile.doxy` and publishes it to https://yuta-yoshinaga.github.io/java_trumpcards/ on every push to `develop`. Pull requests to `develop` only check that it can be generated. Missing class, member, parameter, or return descriptions make generation fail.
+- Render runs the root `Dockerfile` in the free service `java_trumpcards` at https://java-trumpcards.onrender.com/ and deploys `master`. There is no development site, so try a change locally with `docker run` before a release.
+- The Render service has these Build Filters: `Dockerfile`, `.dockerignore`, `pom.xml`, `src/**`, and `WebContent/**`. A push that changes none of these does not deploy. `render services update` drops Build Filters that the command does not name, so always pass all of them and `--health-check-path /`.
 - Files in the shared-hooks manifest are copies from `go_trumpcards`. Fix them in the source repository, then run `scripts/shared-hooks.sh sync <sha>`.
 - Keep new classes directly in the existing package: `coverage-gate` does not look into subpackages.
 - Keep Java-specific checks in `.claude/hooks/java-commit-gate.sh`.

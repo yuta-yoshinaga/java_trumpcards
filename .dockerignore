@@ -6,4 +6,5 @@
 Doxygen
 target
 test
+docs
 *.md
