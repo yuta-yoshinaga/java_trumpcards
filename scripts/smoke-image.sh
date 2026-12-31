@@ -23,6 +23,12 @@ get_with_retry() { curl -fsS --max-time 10 --retry 10 --retry-delay 1 --retry-al
 
 page=$(get_with_retry -c "$cookie" -b "$cookie" "$base/")
 [[ $page == *'./js/func.js'* ]] || fail 'root page contains ./js/func.js'
+files=$(printf '%s' "$page" | grep -oE '(href|src)="[^"#]+"' | cut -d'"' -f2)
+[[ -n $files ]] || fail 'root page names its files'
+while IFS= read -r file; do
+  file_status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$base/${file#./}")
+  [[ $file_status == 200 ]] || fail "$file on the root page returns 200, not $file_status"
+done <<< "$files"
 script_headers=$(mktemp)
 script=$(curl -fsS --max-time 10 -D "$script_headers" "$base/js/func.js")
 [[ $script == *FrontController* ]] || fail 'js/func.js contains FrontController'

@@ -41,3 +41,33 @@ jobs:
         run: docker build -t java_trumpcards .
       - name: Smoke test the image
         run: scripts/smoke-image.sh java_trumpcards
+
+  browser-tests:
+    name: Browser Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Build and start the image
+        run: |
+          docker build -t java_trumpcards .
+          docker run -d --name web -p 127.0.0.1:8080:8080 java_trumpcards
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:8080/
+      - run: npm ci
+        working-directory: e2e
+      - run: npx playwright install --with-deps --only-shell chromium webkit
+        working-directory: e2e
+      - run: npm test
+        working-directory: e2e
+      - name: Show the server log
+        if: failure()
+        run: docker logs web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-test-results
+          path: e2e/test-results
+          retention-days: 7

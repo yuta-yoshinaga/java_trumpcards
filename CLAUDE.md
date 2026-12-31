@@ -41,6 +41,7 @@ Compile before starting the command-line game with Docker. `docker run -p 8080:8
 
 - Put tests under `test/`, in the same package as the production class, and name them `*Test.java`.
 - Avoid depending on shuffle order. Set hands and decks directly with `setCards`, `setDeck`, and related count setters; `BlackJackTest.game()` is an example.
+- `e2e/` holds the browser tests of the page (Playwright, Chromium and WebKit at phone width). They need a running server at `BASE_URL`, by default http://127.0.0.1:8080/: run `npm ci`, `npx playwright install chromium webkit`, and `npm test` in `e2e/`. Check what a visitor sees, not the class names of a library.
 - Aim for at least 80% line coverage for each changed class. `BlackJackMain` is excluded because it uses `Scanner` and `System.exit`.
 - Existing tests record current behavior. Change their expected values only when the behavior is meant to change.
 - At 21 each, a natural (21 with two cards) beats a 21 with more cards, for the player and for the dealer. Two naturals tie. This matches `go_trumpcards`.
@@ -63,7 +64,7 @@ Compile before starting the command-line game with Docker. `docker run -p 8080:8
 - `dele-receipt` does not check Java changes and still reports `ok`. Run `scripts/check.sh` after a delegated change.
 - Renovate opens pull requests against `develop` every Monday from 00:00 to 09:00 Asia/Tokyo, waits 7 days after release, and never automerges. JDK versions in `scripts/mvn.sh` (`jdk`), `pom.xml` (`release`), `Dockerfile`, and `CLAUDE.md` must be changed together by hand; Renovate does not check them. Updates to `release-tag.yml` and `api-docs.yml` come in a separate pull request because pull request checks do not run the release or the deployment.
 - Version Watch (`version-watch.yml`) checks every Monday what Renovate does not: a new Java LTS line, the end of support of the Java and Tomcat lines within a year, and a Doxygen release that is at least 7 days old. It keeps one issue, `版の更新確認`, and closes it when nothing is left. It opens no pull requests, because required checks do not start on pull requests made with the workflow token.
-- `develop` and `master` are protected by a GitHub ruleset: no deletion or force push, and changes need a pull request that passes `Hook Tests`, `Java Tests`, `Deploy Image`, `Analyze (java-kotlin, none)`, `Analyze (javascript-typescript, none)`, and `CodeQL`. `develop` also requires `Build API Docs`, which does not run on pull requests to `master`.
+- `develop` and `master` are protected by a GitHub ruleset: no deletion or force push, and changes need a pull request that passes `Hook Tests`, `Java Tests`, `Deploy Image`, `Browser Tests`, `Analyze (java-kotlin, none)`, `Analyze (javascript-typescript, none)`, and `CodeQL`. `develop` also requires `Build API Docs`, which does not run on pull requests to `master`.
 - Every push to `master` creates a `v`-prefixed version tag and a GitHub release (`release-tag.yml`, kept identical to `reversinodejs`). Tags without `v` are ignored, so keep `v1.0.4` as the starting point (on the same commit as `1.0.4`). Commit types decide the version: `feat` raises the minor version, a `BREAKING CHANGE:` footer the major version, and anything else the patch version.
 - Pushes, pull request creation, and merges require the user's explicit instruction in the current session.
 
