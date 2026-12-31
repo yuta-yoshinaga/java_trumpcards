@@ -13,12 +13,12 @@ script=root/'scripts/check_versions.py'; fixture=tmp/'root'; data=tmp/'data'
 fixture.mkdir(); data.mkdir()
 (fixture/'scripts').mkdir(); (fixture/'.github/workflows').mkdir(parents=True)
 (fixture/'scripts/mvn.sh').write_text('jdk=25\n')
-(fixture/'pom.xml').write_text('<release>25</release>\n<artifactId>webapp-runner</artifactId>\n<version>10.1.63.0</version>')
-(fixture/'Dockerfile').write_text('FROM maven:3-eclipse-temurin-25@sha256:x\nFROM eclipse-temurin:25-jre-alpine@sha256:y\n')
+(fixture/'pom.xml').write_text('<release>25</release>')
+(fixture/'Dockerfile').write_text('FROM maven:3-eclipse-temurin-25@sha256:x\nFROM tomcat:11.0.30-jre25-temurin-noble@sha256:y\n')
 (fixture/'.github/workflows/api-docs.yml').write_text('          DOXYGEN_VERSION: 1.18.0\n')
 def put(java=None, tomcat=None, release=None):
     java=java or [{'cycle':'25','lts':True,'eol':'2033-09-30','releaseDate':'2025-09-16'}, {'cycle':'27','lts':False,'eol':'2027-03-09','releaseDate':'2026-09-22'}]
-    tomcat=tomcat or [{'cycle':'10.1','eol':False}]
+    tomcat=tomcat or [{'cycle':'11.0','eol':False}]
     release=release or {'tag_name':'Release_1_18_0','published_at':'2026-12-29T00:00:00Z','assets':[]}
     for name,obj in [('eclipse-temurin',java),('tomcat',tomcat),('doxygen',release)]: (data/f'{name}.json').write_text(json.dumps(obj))
 def run(expect=0, contains=None, today='2027-01-01'):
@@ -33,15 +33,15 @@ put(java=[{'cycle':'25','lts':True,'eol':'2033-09-30','releaseDate':'2025-09-16'
 for days, wanted in [(200,True),(400,False)]:
     date=(__import__('datetime').date(2027,1,1)+__import__('datetime').timedelta(days=days)).isoformat()
     put(java=[{'cycle':'25','lts':True,'eol':date,'releaseDate':'2025-09-16'}]); out=run(); assert ('Java `25`' in out)==wanted,out
-put(tomcat=[{'cycle':'10.1','eol':'2026-12-31'}]); assert 'Tomcat `10.1`: サポート終了済み' in run()
-put(tomcat=[{'cycle':'10.1','eol':False}]); assert 'Tomcat' not in run()
+put(tomcat=[{'cycle':'11.0','eol':'2026-12-31'}]); assert 'Tomcat `11.0`: サポート終了済み' in run()
+put(tomcat=[{'cycle':'11.0','eol':False}]); assert 'Tomcat' not in run()
 sha='a'*64
 rel={'tag_name':'Release_1_19_0','published_at':'2026-12-25T00:00:00Z','assets':[{'name':'doxygen-1.19.0.linux.bin.tar.gz','digest':'sha256:'+sha}]}
 put(release=rel); out=run(); assert '1.19.0' in out and sha in out
 rel['published_at']='2026-12-26T00:00:00Z'; put(release=rel); assert run()==''
 rel['tag_name']='Release_1_9_0'; rel['published_at']='2026-12-20T00:00:00Z'; put(release=rel); assert run()==''
-(fixture/'Dockerfile').write_text('FROM maven:3-eclipse-temurin-25@sha256:x\nFROM eclipse-temurin:26-jre-alpine@sha256:y\n'); put(); run(1)
-(fixture/'Dockerfile').write_text('FROM maven:3-eclipse-temurin-25@sha256:x\nFROM eclipse-temurin:25-jre-alpine@sha256:y\n')
+(fixture/'Dockerfile').write_text('FROM maven:3-eclipse-temurin-25@sha256:x\nFROM tomcat:11.0.30-jre26-temurin-noble@sha256:y\n'); put(); run(1)
+(fixture/'Dockerfile').write_text('FROM maven:3-eclipse-temurin-25@sha256:x\nFROM tomcat:11.0.30-jre25-temurin-noble@sha256:y\n')
 (data/'tomcat.json').write_text('{'); run(1)
 (data/'tomcat.json').unlink(); run(1)
 put(release={'tag_name':'Release_1_19_0','published_at':'2026-12-20T00:00:00Z','assets':[{'name':'doxygen-1.19.0.linux.bin.tar.gz'}]}); run(1)

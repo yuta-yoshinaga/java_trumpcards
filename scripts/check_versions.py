@@ -73,14 +73,14 @@ def read_current(root: Path) -> dict[str, tuple[int, ...]]:
         re.search(r"^jdk=(\d+)$", mvn, re.MULTILINE),
         re.search(r"<release>(\d+)</release>", pom),
         re.search(r"^FROM maven:3-eclipse-temurin-(\d+)@", docker, re.MULTILINE),
-        re.search(r"^FROM eclipse-temurin:(\d+)-jre-alpine@", docker, re.MULTILINE),
+        re.search(r"^FROM tomcat:[0-9.]+-jre(\d+)-temurin", docker, re.MULTILINE),
     ]
     if any(match is None for match in java_values):
         raise CheckError("Java の版を必要な 4 ファイルから読めません")
     java = tuple(int(match.group(1)) for match in java_values if match is not None)
     if len(set(java)) != 1:
         raise CheckError("Java の版が scripts/mvn.sh、pom.xml、Dockerfile で一致しません")
-    tomcat_match = re.search(r"<artifactId>webapp-runner</artifactId>\s*<version>([^<]+)</version>", pom)
+    tomcat_match = re.search(r"^FROM tomcat:([0-9]+(?:\.[0-9]+)+)-jre", docker, re.MULTILINE)
     docs_match = re.search(r"^\s+DOXYGEN_VERSION:\s*([0-9]+(?:\.[0-9]+)+)\s*$", docs, re.MULTILINE)
     if not tomcat_match or not docs_match:
         raise CheckError("Tomcat または Doxygen の現在の版を読めません")

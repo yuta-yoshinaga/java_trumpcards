@@ -44,7 +44,7 @@ docker run --rm -it -v "$PWD/target/classes:/app:ro" eclipse-temurin:25-jdk java
 
 ## 仕組み
 
-ブラウザは、押したボタンを `POST /FrontController` でサーバーに送り、サーバーは対局の状態を JSON で返します。勝負がつくまで、ディーラーの伏せ札はブラウザに送りません。Java 25 で書いたサーブレットを、Tomcat 10.1 で動かしています。
+ブラウザは、押したボタンを `POST /FrontController` でサーバーに送り、サーバーは対局の状態を JSON で返します。勝負がつくまで、ディーラーの伏せ札はブラウザに送りません。Java 25 で書いたサーブレットを、Tomcat 11 で動かしています。
 
 クラスの説明は [API ドキュメント](https://yuta-yoshinaga.github.io/java_trumpcards/)にあります。
 
