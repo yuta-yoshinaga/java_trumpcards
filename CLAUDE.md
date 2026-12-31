@@ -54,7 +54,7 @@ Compile before starting the game with Docker. `scripts/test.sh` runs all tests w
 - `dele-receipt` does not check Java changes and still reports `ok`. Run `scripts/check.sh` after a delegated change.
 - Renovate opens pull requests against `develop` every Monday from 00:00 to 09:00 Asia/Tokyo, waits 7 days after release, and never automerges. JDK versions in `scripts/mvn.sh` (`jdk`), `pom.xml` (`release`), and `CLAUDE.md` must be changed together by hand; Renovate does not check them. Updates to `release-tag.yml` and `api-docs.yml` come in a separate pull request because pull request checks do not run the release or the deployment.
 - `develop` and `master` are protected by a GitHub ruleset: no deletion or force push, and changes need a pull request that passes `Hook Tests` and `Java Tests`.
-- Every push to `master` creates a version tag and a GitHub release (`release-tag.yml`). Commit types decide the version: `feat` raises the minor version, a `BREAKING CHANGE:` footer the major version, and anything else the patch version.
+- Every push to `master` creates a `v`-prefixed version tag and a GitHub release (`release-tag.yml`, kept identical to `reversinodejs`). Tags without `v` are ignored, so keep `v1.0.4` as the starting point (on the same commit as `1.0.4`). Commit types decide the version: `feat` raises the minor version, a `BREAKING CHANGE:` footer the major version, and anything else the patch version.
 - Pushes, pull request creation, and merges require the user's explicit instruction in the current session.
 
 ## Commit message format

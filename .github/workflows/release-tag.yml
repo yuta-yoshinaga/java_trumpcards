@@ -1,5 +1,4 @@
 name: Bump version
-
 on:
   push:
     branches:
@@ -18,8 +17,8 @@ jobs:
         uses: mathieudutour/github-tag-action@af99e60ce8132224b8e6ebab5023449fe256ed46 # v7
         with:
           github_token: ${{ github.token }}
-          tag_prefix: ''
       - name: Create a GitHub release
+        # v7 leaves new_tag empty when there is nothing to release
         if: steps.tag_version.outputs.new_tag != ''
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
         with:
