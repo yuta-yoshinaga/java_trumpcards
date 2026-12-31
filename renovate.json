@@ -16,8 +16,8 @@
       "groupSlug": "non-major"
     },
     {
-      "description": "These workflow updates cannot be tested by pull request CI, so a person must read the changes before merging",
-      "matchFileNames": [".github/workflows/deploy.yml", ".github/workflows/codeql-analysis.yml"],
+      "description": "Pull request checks do not run the release or the deployment, so a person must read the changes before merging",
+      "matchFileNames": [".github/workflows/release-tag.yml", ".github/workflows/api-docs.yml"],
       "groupName": "actions not covered by CI",
       "groupSlug": "untested-actions"
     }
