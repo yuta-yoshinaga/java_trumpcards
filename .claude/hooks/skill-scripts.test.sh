@@ -107,6 +107,8 @@ elif [[ $1 == pr && $2 == checks ]]; then
   [[ ${GATE_MODE:-} != ghfail ]] || exit 1
   case ${GATE_MODE:-} in
     pending) echo '[{"bucket":"pending","name":"Hook Tests"},{"bucket":"pass","name":"Java Tests"}]' ;;
+    stability-pending) echo '[{"bucket":"pending","name":"renovate/stability-days"},{"bucket":"pass","name":"Hook Tests"},{"bucket":"pass","name":"Java Tests"}]' ;;
+    stability-fail) echo '[{"bucket":"fail","name":"renovate/stability-days"},{"bucket":"pass","name":"Hook Tests"},{"bucket":"pass","name":"Java Tests"}]' ;;
     other-pending) echo '[{"bucket":"pending","name":"other/check"},{"bucket":"pass","name":"Hook Tests"},{"bucket":"pass","name":"Java Tests"}]' ;;
     fail) echo '[{"bucket":"fail","name":"Hook Tests"},{"bucket":"pass","name":"Java Tests"}]' ;;
     missing-hook) echo '[{"bucket":"pass","name":"Java Tests"}]' ;;
@@ -118,6 +120,8 @@ GH
 chmod +x "$TMP/bin/gh"
 gate="$ROOT/.claude/skills/land-pr/scripts/merge-gate.sh"
 check 'merge gate required Hook Tests and Java Tests' 0 env PATH="$TMP/bin:$PATH" bash "$gate" 1 abc123
+check 'merge gate allows pending stability-days' 0 env GATE_MODE=stability-pending PATH="$TMP/bin:$PATH" bash "$gate" 1 abc123
+check 'merge gate blocks failed stability-days' 1 env GATE_MODE=stability-fail PATH="$TMP/bin:$PATH" bash "$gate" 1 abc123
 check 'merge gate blocks other pending checks' 1 env GATE_MODE=other-pending PATH="$TMP/bin:$PATH" bash "$gate" 1 abc123
 for mode in missing-hook missing-java pending fail head ghfail; do
   check "merge gate blocks $mode" 1 env GATE_MODE="$mode" PATH="$TMP/bin:$PATH" bash "$gate" 1 abc123

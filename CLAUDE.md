@@ -52,6 +52,8 @@ Compile before starting the game with Docker. `scripts/test.sh` runs all tests w
 - `develop` is the default branch and pull request target.
 - `java-commit-gate.sh` checks the staged index when a command runs `git commit` by itself. If staged Java files or `pom.xml` are present, it copies the staged index to a temporary directory and runs `scripts/test.sh` there; Docker is required. Compound commit commands are blocked when Java changes are staged or unstaged, so stage changes and run the commit command by itself.
 - `dele-receipt` does not check Java changes and still reports `ok`. Run `scripts/check.sh` after a delegated change.
+- Renovate opens pull requests against `develop` every Monday from 00:00 to 09:00 Asia/Tokyo, waits 7 days after release, and never automerges. JDK versions in `scripts/mvn.sh` (`jdk`), `pom.xml` (`release`), and `CLAUDE.md` must be changed together by hand; Renovate does not check them. Updates to `deploy.yml` and `codeql-analysis.yml` cannot be tested by CI, so Renovate opens a separate pull request for them.
+- `develop` and `master` are protected by GitHub rulesets; they cannot be deleted, force-pushed, or changed without a pull request.
 - Pushes, pull request creation, and merges require the user's explicit instruction in the current session.
 
 ## Commit message format

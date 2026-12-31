@@ -9,7 +9,8 @@ if ! head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid 2>/dev/null); th
 if [ -n "$head" ] && [ "$head" = "$expected" ]; then say ok "head matches ($head)"; else say FAIL "PR head '$head' != expected '$expected'"; fail=1; fi
 if ! checks=$(gh pr checks "$pr" --json bucket,name 2>/dev/null); then say FAIL 'cannot read checks (gh command failed)'; echo 'VERDICT: BLOCKED'; exit 1; fi
 if ! parsed=$(printf '%s' "$checks" | python3 -I -c 'import json,sys
-c=json.load(sys.stdin)
+# Renovate holds this check until an update is old enough; it only affects Renovate merges.
+c=[x for x in json.load(sys.stdin) if not (x.get("name")=="renovate/stability-days" and x.get("bucket")=="pending")]
 pending=sum(x.get("bucket")=="pending" for x in c)
 failing=", ".join(x.get("name","") for x in c if x.get("bucket") not in ("pass","skipping","pending"))
 missing=[n for n in ("Hook Tests","Java Tests") if not any(x.get("name")==n and x.get("bucket")=="pass" for x in c)]

@@ -9,6 +9,8 @@ argument-hint: "<pr-number>"
 
 The required checks are "Hook Tests" and "Java Tests".
 
+A pending `renovate/stability-days` check does not block the gate because it only marks the age of a Renovate update.
+
 Run the read-only gate and review its output:
 
 ```sh
