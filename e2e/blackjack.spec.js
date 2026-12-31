@@ -187,12 +187,15 @@ test('every theme loads and keeps the page inside a phone', async ({ page }) => 
 
 test('keeps working with saved theme names that are old or broken', async ({ page }) => {
   await open(page);
-  // Paper and Readable are names in Bootswatch 3. A visitor who saved one must not fall back to the dark default.
-  for (const name of ['Paper', 'Readable']) {
-    await page.evaluate((value) => localStorage.setItem('java_trumpcards.theme', value), name);
+  // Bootswatch 3 called Materia "Paper", and Litera follows its "Readable". Visitors may have saved the old names.
+  for (const [old, current] of [['Paper', 'Materia'], ['Readable', 'Litera']]) {
+    await page.evaluate((value) => localStorage.setItem('java_trumpcards.theme', value), old);
     await page.reload();
     await settled(page);
-    expect(await theme(page)).not.toContain('darkly');
+    expect(await theme(page)).toContain(`/${current.toLowerCase()}/`);
+    await openSettings(page);
+    await expect(dialog(page).getByRole('radio', { name: current, includeHidden: true })).toBeChecked();
+    await closeWith(page, 'キャンセル');
   }
   await page.evaluate(() => localStorage.setItem('java_trumpcards.theme', '../../x'));
   await page.reload();
