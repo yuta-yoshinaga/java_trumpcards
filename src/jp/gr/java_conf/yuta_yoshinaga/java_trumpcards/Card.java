@@ -23,17 +23,17 @@ package jp.gr.java_conf.yuta_yoshinaga.java_trumpcards;
 ///
 ////////////////////////////////////////////////////////////////////////////////
 public class Card {
-	public static final int DEF_CARD_TYPE_JOKER = 0;
-	public static final int DEF_CARD_TYPE_SPADE = 1;
-	public static final int DEF_CARD_TYPE_CLOVER = 2;
-	public static final int DEF_CARD_TYPE_HEART = 3;
-	public static final int DEF_CARD_TYPE_DIAMOND = 4;
-	public static final int DEF_CARD_TYPE_MIN = DEF_CARD_TYPE_JOKER;
-	public static final int DEF_CARD_TYPE_MAX = DEF_CARD_TYPE_DIAMOND;
+	public static final int DEF_CARD_TYPE_JOKER = 0; //!< ジョーカー種類
+	public static final int DEF_CARD_TYPE_SPADE = 1; //!< スペード種類
+	public static final int DEF_CARD_TYPE_CLOVER = 2; //!< クローバー種類
+	public static final int DEF_CARD_TYPE_HEART = 3; //!< ハート種類
+	public static final int DEF_CARD_TYPE_DIAMOND = 4; //!< ダイヤモンド種類
+	public static final int DEF_CARD_TYPE_MIN = DEF_CARD_TYPE_JOKER; //!< カード種類最小値
+	public static final int DEF_CARD_TYPE_MAX = DEF_CARD_TYPE_DIAMOND; //!< カード種類最大値
 
-	public static final int DEF_CARD_VALUE_JOKER = 0;
-	public static final int DEF_CARD_VALUE_MIN = 0;
-	public static final int DEF_CARD_VALUE_MAX = 13;
+	public static final int DEF_CARD_VALUE_JOKER = 0; //!< ジョーカー値
+	public static final int DEF_CARD_VALUE_MIN = 0; //!< カード値最小値
+	public static final int DEF_CARD_VALUE_MAX = 13; //!< カード値最大値
 
 	private int type; //!< カード種類
 	private int value; //!< カード値
@@ -43,7 +43,6 @@ public class Card {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			コンストラクタ
 	///	@fn				public Card()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -70,8 +69,7 @@ public class Card {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setType(int type)
-	///	@param[in]		int type		カード種類
-	///	@return			ありません
+	///	@param[in]		type		カード種類
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -97,8 +95,7 @@ public class Card {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setValue(int value)
-	///	@param[in]		int value		カード値
-	///	@return			ありません
+	///	@param[in]		value		カード値
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -124,8 +121,7 @@ public class Card {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setDrowFlag(boolean drowFlag)
-	///	@param[in]		boolean drowFlag		カード払い出しフラグ
-	///	@return			ありません
+	///	@param[in]		drowFlag		カード払い出しフラグ
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
@@ -149,8 +145,7 @@ public class Card {
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			セッター
 	///	@fn				public void setExt(String ext)
-	///	@param[in]		String ext		カード拡張情報など(カード別にメッセージを出す場合など)
-	///	@return			ありません
+	///	@param[in]		ext		カード拡張情報など(カード別にメッセージを出す場合など)
 	///	@author			Yuta Yoshinaga
 	///	@date			2019.04.27
 	///
