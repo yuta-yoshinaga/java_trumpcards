@@ -12,6 +12,11 @@ git clone https://github.com/yuta-yoshinaga/java_trumpcards.git
 cd java_trumpcards
 ```
 
+### Development
+Docker が必要です。
+試験は `scripts/test.sh`、確認は `scripts/check.sh` で実行します。
+詳しくは `CLAUDE.md` を参照してください。
+
 ### Deploy
 [API Document](https://yuta-yoshinaga.github.io/java_trumpcards/)
 
