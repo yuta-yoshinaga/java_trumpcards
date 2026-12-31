@@ -6,6 +6,9 @@
   <packaging>war</packaging>
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <jquery.version>4.1.0</jquery.version>
+    <bootstrap.version>5.3.9</bootstrap.version>
+    <bootswatch.version>5.3.8</bootswatch.version>
   </properties>
   <build>
     <sourceDirectory>src</sourceDirectory>
@@ -27,29 +30,14 @@
         <configuration>
           <warSourceDirectory>WebContent</warSourceDirectory>
           <failOnMissingWebXml>false</failOnMissingWebXml>
+          <webResources>
+            <resource>
+              <directory>WebContent</directory>
+              <includes><include>index.html</include></includes>
+              <filtering>true</filtering>
+            </resource>
+          </webResources>
         </configuration>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-dependency-plugin</artifactId>
-        <version>3.11.0</version>
-        <executions>
-          <execution>
-            <phase>package</phase>
-            <goals><goal>copy</goal></goals>
-            <configuration>
-              <artifactItems>
-                <artifactItem>
-                  <groupId>com.heroku</groupId>
-                  <artifactId>webapp-runner</artifactId>
-                  <version>10.1.63.0</version>
-                  <outputDirectory>${project.build.directory}/dependency</outputDirectory>
-                  <destFileName>webapp-runner.jar</destFileName>
-                </artifactItem>
-              </artifactItems>
-            </configuration>
-          </execution>
-        </executions>
       </plugin>
       <plugin>
         <groupId>org.jacoco</groupId>
@@ -64,6 +52,24 @@
   </build>
   <dependencies>
     <dependency>
+      <groupId>org.webjars</groupId>
+      <artifactId>jquery</artifactId>
+      <version>${jquery.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.webjars.npm</groupId>
+      <artifactId>bootstrap</artifactId>
+      <version>${bootstrap.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.webjars.npm</groupId>
+      <artifactId>bootswatch</artifactId>
+      <version>${bootswatch.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
       <groupId>net.arnx</groupId>
       <artifactId>jsonic</artifactId>
       <version>2.0.0</version>
@@ -71,7 +77,7 @@
     <dependency>
       <groupId>jakarta.servlet</groupId>
       <artifactId>jakarta.servlet-api</artifactId>
-      <version>6.0.0</version>
+      <version>6.1.0</version>
       <scope>provided</scope>
     </dependency>
     <dependency>

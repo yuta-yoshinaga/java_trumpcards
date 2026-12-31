@@ -16,26 +16,26 @@
       "groupSlug": "non-major"
     },
     {
+      "description": "Group the page library updates",
+      "matchPackageNames": ["org.webjars:jquery", "org.webjars.npm:bootstrap", "org.webjars.npm:bootswatch"],
+      "groupName": "page libraries",
+      "groupSlug": "page-libraries"
+    },
+    {
       "description": "Pull request checks do not run the release or the deployment, so a person must read the changes before merging",
       "matchFileNames": [".github/workflows/release-tag.yml", ".github/workflows/api-docs.yml"],
       "groupName": "actions not covered by CI",
       "groupSlug": "untested-actions"
     },
     {
-      "description": "Tomcat 11 also needs jakarta.servlet-api 6.1",
-      "matchPackageNames": ["com.heroku:webapp-runner"],
-      "matchUpdateTypes": ["major"],
-      "enabled": false
-    },
-    {
-      "description": "Tomcat 10.1 implements Servlet 6.0",
+      "description": "Tomcat 11.0 implements Servlet 6.1",
       "matchPackageNames": ["jakarta.servlet:jakarta.servlet-api"],
-      "allowedVersions": "<6.1"
+      "allowedVersions": "<6.2"
     },
     {
-      "description": "A new JDK line also changes pom.xml and scripts/mvn.sh",
+      "description": "A new Tomcat line also changes jakarta.servlet-api, and a new Maven line may change the build",
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["eclipse-temurin", "maven"],
+      "matchPackageNames": ["tomcat", "maven"],
       "matchUpdateTypes": ["major"],
       "enabled": false
     }

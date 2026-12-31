@@ -9,15 +9,17 @@ COPY WebContent/ ./WebContent/
 # size and date, so browsers would keep an old file when a new one has the same size.
 RUN mvn -B -ntp package -DskipTests -Dproject.build.outputTimestamp=$(date +%s)
 
-FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89
+FROM tomcat:11.0.30-jre25-temurin-noble@sha256:c60926ef846cb7c70e3b4a508aa941b0da409c01a2274f56042e12ad82e20186
 
-RUN addgroup -S trumpcards && adduser -S -G trumpcards trumpcards \
-    && mkdir -p /app/work \
-    && chown trumpcards:trumpcards /app /app/work
-WORKDIR /app/work
-COPY --from=build --chown=trumpcards:trumpcards /build/target/dependency/webapp-runner.jar /app/webapp-runner.jar
-COPY --from=build --chown=trumpcards:trumpcards /build/target/*.war /app/app.war
+# Take the port from PORT, close the shutdown port, and keep no access log in the container.
+RUN sed -i -e 's/port="8080"/port="${port.http}"/' -e 's/port="8005"/port="-1"/' \
+        -e 's/autoDeploy="true"/autoDeploy="false"/' -e '/<Valve className="org.apache.catalina.valves.AccessLogValve"/,/\/>/d' conf/server.xml \
+    && grep -q 'port="${port.http}"' conf/server.xml && grep -q '<Server port="-1"' conf/server.xml \
+    && grep -q 'autoDeploy="false"' conf/server.xml && ! grep -q AccessLogValve conf/server.xml \
+    && groupadd -r trumpcards && useradd -r -g trumpcards trumpcards \
+    && chown -R trumpcards:trumpcards webapps work temp logs conf
+COPY --from=build --chown=trumpcards:trumpcards /build/target/*.war webapps/ROOT.war
 USER trumpcards
 ENV PORT=8080
 EXPOSE 8080
-CMD ["sh", "-c", "exec java -XX:MaxRAMPercentage=70 -XX:+UseSerialGC -jar /app/webapp-runner.jar --port \"$PORT\" /app/app.war"]
+CMD ["sh", "-c", "export CATALINA_OPTS=\"-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Dport.http=$PORT\"; exec catalina.sh run"]
