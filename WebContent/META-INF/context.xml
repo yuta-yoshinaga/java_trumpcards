@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Render ends TLS in front of Tomcat. This makes the session cookie Secure there. -->
+<Context>
+	<Valve className="org.apache.catalina.valves.RemoteIpValve" protocolHeader="X-Forwarded-Proto" />
+</Context>
