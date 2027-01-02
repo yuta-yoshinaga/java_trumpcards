@@ -122,6 +122,12 @@ public class BettingHand {
 		this.netChange = netChange;
 	}
 
+	/// @brief スプリット由来か返す
+	/// @return スプリット由来か
+	boolean fromSplit() {
+		return fromSplit;
+	}
+
 	/// @brief 手札の点数を返す
 	/// @fn int score()
 	/// @return 点数
@@ -164,27 +170,25 @@ public class BettingHand {
 		return cards.size() == 2 && !finished();
 	}
 
+	/// @brief エースを11と数えている手札か判定する
+	/// @param[in] cards 判定するカード
+	/// @return エースの一枚を11と数えてもバーストしないか
+	static boolean isSoft(List<Card> cards) {
+		return cards.stream().anyMatch(card -> card.getValue() == 1) && hardScore(cards) + 10 <= BLACKJACK_SCORE;
+	}
+
 	/// @brief カード一覧の点数を計算する
-	/// @fn static int score(List<Card> cards)
+	/// @param[in] cards 採点するカード
+	/// @return 点数。エースはバーストしない限り一枚だけ11と数える
+	static int score(List<Card> cards) {
+		return hardScore(cards) + (isSoft(cards) ? 10 : 0);
+	}
+
+	/// @brief エースをすべて1と数えた点数を計算する
 	/// @param[in] cards 採点するカード
 	/// @return 点数
-	static int score(List<Card> cards) {
-		int sum = 0;
-		int aces = 0;
-		for (Card card : cards) {
-			int value = card.getValue();
-			if (value == 1) {
-				sum += 11;
-				aces++;
-			} else {
-				sum += Math.min(value, 10);
-			}
-		}
-		while (sum > BLACKJACK_SCORE && aces > 0) {
-			sum -= 10;
-			aces--;
-		}
-		return sum;
+	private static int hardScore(List<Card> cards) {
+		return cards.stream().mapToInt(BettingHand::value).sum();
 	}
 
 	/// @brief 二枚で21のナチュラルか判定する
@@ -195,10 +199,10 @@ public class BettingHand {
 		return cards.size() == 2 && score(cards) == BLACKJACK_SCORE;
 	}
 
-	/// @brief スプリット比較用のカード値を返す
+	/// @brief カードの点数を返す
 	/// @fn private static int value(Card card)
-	/// @param[in] card 比較するカード
-	/// @return 絵札を10に揃えた値
+	/// @param[in] card 点数を調べるカード
+	/// @return エースは1、絵札は10、ほかは数字のまま
 	private static int value(Card card) {
 		return Math.min(card.getValue(), 10);
 	}
