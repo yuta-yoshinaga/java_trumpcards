@@ -1,6 +1,8 @@
 package jp.gr.java_conf.yuta_yoshinaga.java_trumpcards;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,30 +13,51 @@ import net.arnx.jsonic.JSON;
 /// @class BettingGame
 /// @brief Go互換ブラックジャックのコマンド窓口と応答変換
 public class BettingGame {
+	private static final Map<String, Class<?>> OPTION_TYPES = Map.of(
+		"amount", Integer.class,
+		"perfectPairsBet", Integer.class,
+		"twentyOnePlus3Bet", Integer.class,
+		"handCount", Integer.class,
+		"deckPenetration", Integer.class,
+		"surrenderRule", Integer.class,
+		"dealerHitsSoft17", Boolean.class,
+		"doubleAfterSplit", Boolean.class
+	); //!< オプション名と型
 	private final BettingBlackJack game; //!< ブラックジャック状態
 
 	/// @brief シャッフルした標準山札でゲームを作る
 	/// @fn BettingGame()
 	public BettingGame() {
-		this(BettingBlackJack.DEFAULT_CHIPS, BettingGame::standardDeck);
+		this(BettingBlackJack.DEFAULT_CHIPS, 1, BettingGame::standardDeck);
 	}
 
 	/// @brief シャッフルした標準山札を返す
 	/// @fn static List<Card> standardDeck(int deckCount)
-	/// @param[in] deckCount デッキ数（現段階では常に1デッキのため未使用）
-	/// @return シャッフルした52枚の山札
+	/// @param[in] deckCount デッキ数
+	/// @return 全デッキをまとめてシャッフルした山札
 	static List<Card> standardDeck(int deckCount) {
-		TrumpCards cards = new TrumpCards(0);
-		cards.shuffle();
-		return cards.getDeck();
+		List<Card> cards = new ArrayList<>();
+		for (int deck = 0; deck < deckCount; deck++) {
+			for (int suit = Card.DEF_CARD_TYPE_SPADE; suit <= Card.DEF_CARD_TYPE_DIAMOND; suit++) {
+				for (int value = 1; value <= 13; value++) {
+					Card card = new Card();
+					card.setType(suit);
+					card.setValue(value);
+					cards.add(card);
+				}
+			}
+		}
+		Collections.shuffle(cards);
+		return cards;
 	}
 
 	/// @brief チップと山札生成関数を指定してゲームを作る
-	/// @fn BettingGame(int chips, IntFunction<List<Card>> newDeck)
+	/// @fn BettingGame(int chips, int deckCount, IntFunction<List<Card>> newDeck)
 	/// @param[in] chips 初期チップ
+	/// @param[in] deckCount 使用するデッキ数
 	/// @param[in] newDeck デッキ数を受けて山札を返す関数
-	public BettingGame(int chips, IntFunction<List<Card>> newDeck) {
-		game = new BettingBlackJack(chips, newDeck);
+	public BettingGame(int chips, int deckCount, IntFunction<List<Card>> newDeck) {
+		game = new BettingBlackJack(chips, deckCount, newDeck);
 	}
 
 	/// @brief コマンドを実行してJSON応答を返す
@@ -43,36 +66,66 @@ public class BettingGame {
 	/// @param[in] options コマンドの値
 	/// @return ゲーム状態またはログのJSON
 	public synchronized String exec(String command, Map<String, ?> options) {
-		int amount = amount(options);
-		if (command.equals("log")) return JSON.encode(logView());
+		Map<String, Object> values = validateOptions(options);
+		if (command.equals("log")) {
+			return JSON.encode(logView());
+		}
 		String refusal = null;
 		try {
-			run(command, amount);
+			run(command, values);
 		} catch (BettingRuleException exception) {
 			refusal = exception.getMessage();
 		}
 		return JSON.encode(view(refusal));
 	}
 
-	/// @brief amount引数を整数として取り出す
-	/// @fn private static int amount(Map<String, ?> options)
+	/// @fn private static Map<String, Object> validateOptions(Map<String, ?> options)
+	/// @brief オプション名と値の型を全て検証する
 	/// @param[in] options コマンド引数
-	/// @return amount。nullならゼロ
-	private static int amount(Map<String, ?> options) {
-		Object value = options.get("amount");
-		if (value == null) return 0;
-		if (value instanceof Integer integer) return integer;
-		throw new IllegalArgumentException("amount must be an integer: " + value);
+	/// @return 検証済み値
+	private static Map<String, Object> validateOptions(Map<String, ?> options) {
+		Map<String, Object> values = new HashMap<>();
+		for (Map.Entry<String, ?> entry : options.entrySet()) {
+			Class<?> type = OPTION_TYPES.get(entry.getKey());
+			if (type == null) {
+				throw new IllegalArgumentException("Unknown option: " + entry.getKey());
+			}
+			if (!type.isInstance(entry.getValue())) {
+				String expected = type == Integer.class ? "integer" : "boolean";
+				throw new IllegalArgumentException(entry.getKey() + " must be a " + expected + ": " + entry.getValue());
+			}
+			values.put(entry.getKey(), entry.getValue());
+		}
+		return values;
 	}
 
 	/// @brief コマンドをルール状態に適用する
-	/// @fn private void run(String command, int amount)
+	/// @fn private void run(String command, Map<String, Object> options)
 	/// @param[in] command 実行するコマンド
-	/// @param[in] amount コマンドの整数値
-	private void run(String command, int amount) {
+	/// @param[in] options 検証済みオプション
+	private void run(String command, Map<String, Object> options) {
+		int amount = (int) options.getOrDefault("amount", 0);
+		int pp = (int) options.getOrDefault("perfectPairsBet", 0);
+		int t3 = (int) options.getOrDefault("twentyOnePlus3Bet", 0);
+		int count = (int) options.getOrDefault("handCount", 0);
 		switch (command) {
-			case "reset" -> game.reset();
-			case "bet" -> game.bet(amount);
+			case "reset" -> {
+				game.reset();
+				if (options.containsKey("dealerHitsSoft17")
+						|| options.containsKey("doubleAfterSplit")
+						|| options.containsKey("deckPenetration")
+						|| options.containsKey("surrenderRule")) {
+					BettingRules replacement = new BettingRules(
+						(boolean) options.getOrDefault("dealerHitsSoft17", BettingRules.DEFAULT.dealerHitsSoft17()),
+						(boolean) options.getOrDefault("doubleAfterSplit", BettingRules.DEFAULT.doubleAfterSplit()),
+						(int) options.getOrDefault("deckPenetration", BettingRules.DEFAULT.deckPenetration()),
+						(int) options.getOrDefault("surrenderRule", BettingRules.SURRENDER_LATE)
+					);
+					game.changeRules(ignored -> replacement);
+					game.reset();
+				}
+			}
+			case "bet" -> game.bet(amount, pp, t3, count);
 			case "hit" -> game.hit();
 			case "stand" -> game.stand();
 			case "doubledown" -> game.doubleDown();
@@ -82,7 +135,12 @@ public class BettingGame {
 			case "surrender" -> game.surrender();
 			case "earlysurrender" -> game.earlySurrender();
 			case "declineearlysurrender" -> game.declineEarlySurrender();
-			case "setsurrenderrule" -> game.setSurrenderRule(amount);
+			case "setsurrenderrule" -> game.changeRules(rules -> rules.withSurrenderRule(amount));
+			case "togglehint" -> game.toggleHint();
+			case "togglesoft17" -> game.changeRules(rules -> rules.withDealerHitsSoft17(!rules.dealerHitsSoft17()));
+			case "toggledas" -> game.changeRules(rules -> rules.withDoubleAfterSplit(!rules.doubleAfterSplit()));
+			case "setpenetration" -> game.changeRules(rules -> rules.withDeckPenetration(amount));
+			case "setdeckcount" -> game.setDeckCount(amount);
 			default -> throw new IllegalArgumentException("Unknown command: " + command);
 		}
 	}
@@ -113,23 +171,43 @@ public class BettingGame {
 		out.put("doubleDownBlock", game.doubleDownBlock());
 		out.put("insuranceBet", game.insuranceBet());
 		out.put("insuranceAvailable", game.insuranceAvailable());
-		out.put("hintEnabled", false);
-		out.put("suggestedAction", 0);
-		out.put("deckCount", 1);
-		out.put("multiHandCount", 1);
-		out.put("perfectPairsBet", 0);
-		out.put("twentyOnePlus3Bet", 0);
-		out.put("dealerHitsSoft17", false);
-		out.put("doubleAfterSplit", true);
-		out.put("deckPenetration", BettingBlackJack.DECK_PENETRATION);
+		out.put("hintEnabled", game.hintEnabled());
+		out.put("suggestedAction", game.suggestedAction());
+		out.put("deckCount", game.deckCount());
+		out.put("multiHandCount", game.multiHandCount());
+		out.put("perfectPairsBet", game.perfectPairsBet());
+		out.put("twentyOnePlus3Bet", game.twentyOnePlus3Bet());
+		out.put("dealerHitsSoft17", game.rules().dealerHitsSoft17());
+		out.put("doubleAfterSplit", game.rules().doubleAfterSplit());
+		out.put("deckPenetration", game.rules().deckPenetration());
+		if (!game.sideBetResults().isEmpty()) {
+			List<Map<String, Object>> sideBetResults = new ArrayList<>();
+			for (BettingBlackJack.SideBetResult result : game.sideBetResults()) {
+				sideBetResults.add(sideBetView(result));
+			}
+			out.put("sideBetResults", sideBetResults);
+		}
 		out.put("countingEnabled", false);
 		out.put("countingSystem", 0);
 		out.put("cpuPlayerCount", 0);
 		out.put("runningCount", 0);
 		out.put("trueCount", 0);
-		out.put("surrenderRule", game.surrenderRule());
+		out.put("surrenderRule", game.rules().surrenderRule());
 		addMessage(out, refusal, ended);
 		return out;
+	}
+
+	/// @brief サイドベット結果を応答マップにする
+	/// @param[in] result 精算済み結果
+	/// @return Go互換の結果マップ
+	private Map<String, Object> sideBetView(BettingBlackJack.SideBetResult result) {
+		Map<String, Object> view = new LinkedHashMap<>();
+		view.put("betType", result.betType());
+		view.put("resultType", result.resultType());
+		view.put("resultName", result.resultName());
+		view.put("betAmount", result.betAmount());
+		view.put("payout", result.payout());
+		return view;
 	}
 
 	/// @brief ディーラー情報を伏せ札規則に沿って作る
@@ -185,7 +263,7 @@ public class BettingGame {
 		view.put("isBlackJack", BettingHand.isBlackJack(cards));
 		view.put("canSplit", hand.canSplit());
 		view.put("surrendered", hand.surrendered());
-		view.put("canSurrender", game.surrenderRule() != BettingBlackJack.SURRENDER_NONE && hand.canSurrender());
+		view.put("canSurrender", game.rules().surrenderRule() != BettingRules.SURRENDER_NONE && hand.canSurrender());
 		if (ended) {
 			view.put("result", hand.result());
 			view.put("netChange", hand.netChange());
