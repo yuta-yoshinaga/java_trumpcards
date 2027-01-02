@@ -51,16 +51,27 @@ for request in 'GET /' 'GET /js/func.js' 'POST /FrontController'; do
   printf '%s\n' "$headers" | tr -d '\r' | grep -qix 'Referrer-Policy: same-origin' || fail "$path has Referrer-Policy: same-origin"
 done
 
-reset=$(curl -fsS --max-time 10 -c "$cookie" -b "$cookie" -d 'func=reset' "$base/FrontController")
-printf '%s' "$reset" | python3 -I -c 'import json,sys
-x=json.load(sys.stdin)
-ok=x["gameEnd"] is False and len(x["player"]["cards"]) == 2 and len(x["dealer"]["cards"]) == 1 and x["dealer"]["score"] is None and x["result"] is None
-sys.exit(0 if ok else 1)' || fail 'reset returns initial game state'
-stand=$(curl -fsS --max-time 10 -c "$cookie" -b "$cookie" -d 'func=stand' "$base/FrontController")
-printf '%s' "$stand" | python3 -I -c 'import json,sys
-x=json.load(sys.stdin)
-ok=x["gameEnd"] is True and len(x["dealer"]["cards"]) >= 2 and x["dealer"]["score"] >= 17 and x["result"] in (-1,0,1)
-sys.exit(0 if ok else 1)' || fail 'stand returns completed game state'
+bet=$(curl -fsS --max-time 10 -c "$cookie" -b "$cookie" -d 'func=bet&amount=100' "$base/FrontController")
+printf '%s' "$bet" | python3 -I -c 'import json,sys
+x=json.load(sys.stdin)["game"]
+ok=x["phase"] in (3,4,5) and (x["phase"] == 5 or (len(x["dealer"]["cards"]) == 1 and x["dealer"]["score"] == 0))
+sys.exit(0 if ok else 1)' || fail 'bet returns a valid round state'
+phase=$(printf '%s' "$bet" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["game"]["phase"])')
+if [[ $phase == 3 ]]; then
+  reply=$(curl -fsS --max-time 10 -c "$cookie" -b "$cookie" -d 'func=declineinsurance' "$base/FrontController")
+  phase=$(printf '%s' "$reply" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["game"]["phase"])')
+fi
+if [[ $phase == 4 ]]; then
+  reply=$(curl -fsS --max-time 10 -c "$cookie" -b "$cookie" -d 'func=stand' "$base/FrontController")
+else
+  reply=${reply:-$bet}
+fi
+printf '%s' "$reply" | python3 -I -c 'import json,sys
+x=json.load(sys.stdin)["game"]
+ok=x["phase"] == 5 and len(x["dealer"]["cards"]) >= 2
+sys.exit(0 if ok else 1)' || fail 'stand or insurance decline returns a completed game state'
+missing_bet_status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -c "$cookie" -b "$cookie" -d 'func=bet' "$base/FrontController")
+[[ $missing_bet_status == 400 ]] || fail 'bet without amount returns 400'
 unknown_status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -c "$cookie" -b "$cookie" -d 'func=unknown' "$base/FrontController")
 [[ $unknown_status == 400 ]] || fail 'unknown func returns 400'
 external_status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -c "$cookie" -b "$cookie" -H 'Origin: https://example.com' -d 'func=reset' "$base/FrontController")

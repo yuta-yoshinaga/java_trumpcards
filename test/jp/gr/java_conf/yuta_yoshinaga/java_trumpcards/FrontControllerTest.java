@@ -2,18 +2,18 @@ package jp.gr.java_conf.yuta_yoshinaga.java_trumpcards;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
-import java.util.ArrayList;
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,9 +27,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Fixes the reply that the page relies on, and that the hidden card never leaves the server early. */
+/** Fixes what the page may ask for, and that the hidden card never leaves the server early. */
 class FrontControllerTest {
-	private static final String KEY = "blackJack";
+	private static final String KEY = "bettingGame";
 
 	private final Map<String, Object> session = new HashMap<>();
 	private final HttpSession httpSession = fake(HttpSession.class, (proxy, method, args) -> {
@@ -37,6 +37,7 @@ class FrontControllerTest {
 		if (method.getName().equals("setAttribute")) session.put((String) args[0], args[1]);
 		return null;
 	});
+	private String cookie;
 	private int status;
 	private int cookies;
 	private String type;
@@ -46,6 +47,7 @@ class FrontControllerTest {
 	void clearReply() {
 		status = 200;
 		cookies = 0;
+		body = null;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -53,41 +55,32 @@ class FrontControllerTest {
 		return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, handler);
 	}
 
-	private static Player hand(int... values) {
-		ArrayList<Card> cards = new ArrayList<>();
-		for (int value : values) {
+	/** Puts a game in the session that deals hearts of these values: you, dealer, you, dealer, and then the draws. */
+	private BettingGame given(int... values) {
+		List<Card> deck = IntStream.of(values).mapToObj(value -> {
 			Card card = new Card();
 			card.setType(Card.DEF_CARD_TYPE_HEART);
 			card.setValue(value);
-			cards.add(card);
-		}
-		Player player = new Player();
-		player.setCards(cards);
-		player.setCardsCnt(cards.size());
-		return player;
-	}
-
-	/** Puts a game in the session. The next cards to be drawn are the ones in {@code deck}. */
-	private BlackJack given(Player player, Player dealer, int... deck) {
-		BlackJack game = new BlackJack();
-		game.setPlayer(player);
-		game.setDealer(dealer);
-		TrumpCards cards = new TrumpCards(0);
-		cards.setDeck(hand(deck).getCards());
-		cards.setDeckCnt(deck.length);
-		cards.setDeckDrowCnt(0);
-		game.setTrumpCards(cards);
-		game.setGameEndFlag(false);
+			return card;
+		}).toList();
+		BettingGame game = new BettingGame(1000, 1, count -> deck);
 		session.put(KEY, game);
 		return game;
 	}
 
 	private Map<String, Object> post(String func) throws Exception {
+		return post(func, null);
+	}
+
+	private Map<String, Object> post(String func, String amount) throws Exception {
 		StringWriter out = new StringWriter();
 		PrintWriter writer = new PrintWriter(out, true);
 		HttpServletRequest request = fake(HttpServletRequest.class, (proxy, method, args) -> {
 			if (method.getName().equals("getSession")) return httpSession;
-			if (method.getName().equals("getParameter")) return "func".equals(args[0]) ? func : null;
+			if (method.getName().equals("getRequestedSessionId")) return cookie;
+			if (method.getName().equals("getParameter")) {
+				return "func".equals(args[0]) ? func : "amount".equals(args[0]) ? amount : null;
+			}
 			return null;
 		});
 		HttpServletResponse response = fake(HttpServletResponse.class, (proxy, method, args) -> {
@@ -102,138 +95,187 @@ class FrontControllerTest {
 		new FrontController().doPost(request, response);
 		writer.flush();
 		body = out.toString();
-		return status == 200 ? JSON.decode(body) : null;
+		if (status != 200) return null;
+		Map<String, Object> reply = JSON.decode(body);
+		assertEquals(Set.of("gameLost", "game"), reply.keySet());
+		return reply;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> game(Map<String, Object> reply) {
+		return (Map<String, Object>) reply.get("game");
 	}
 
 	@SuppressWarnings("unchecked")
 	private static Map<String, Object> side(Map<String, Object> reply, String name) {
-		return (Map<String, Object>) reply.get(name);
+		return (Map<String, Object>) game(reply).get(name);
 	}
 
 	@SuppressWarnings("unchecked")
-	private static List<Map<String, Object>> cards(Map<String, Object> reply, String name) {
-		return (List<Map<String, Object>>) side(reply, name).get("cards");
+	private static Map<String, Object> hand(Map<String, Object> reply, int index) {
+		return ((List<Map<String, Object>>) game(reply).get("hands")).get(index);
 	}
 
-	private static String values(Map<String, Object> reply, String name) {
-		List<String> values = new ArrayList<>();
-		for (Map<String, Object> card : cards(reply, name)) values.add(card.get("value").toString());
-		return String.join(" ", values);
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> cards(Map<String, Object> side) {
+		return (List<Map<String, Object>>) side.get("cards");
 	}
 
-	private static String number(Object value) {
-		return value == null ? null : value.toString();
+	private static String values(Map<String, Object> side) {
+		return String.join(" ", cards(side).stream().map(card -> card.get("value").toString()).toList());
 	}
 
-	private static void assertOnlyKnownKeys(Map<String, Object> reply) {
-		assertEquals(Set.of("newGame", "gameEnd", "result", "dealer", "player"), reply.keySet());
-		for (String name : List.of("dealer", "player")) {
-			assertEquals(Set.of("cards", "score"), side(reply, name).keySet());
-			for (Map<String, Object> card : cards(reply, name)) assertEquals(Set.of("type", "value"), card.keySet());
-		}
+	private static int number(Object value) {
+		return ((BigDecimal) value).intValueExact();
+	}
+
+	private static int phase(Map<String, Object> reply) {
+		return number(game(reply).get("phase"));
+	}
+
+	private static int chips(Map<String, Object> reply) {
+		return number(side(reply, "player").get("chips"));
 	}
 
 	@Test
 	void hidesTheSecondDealerCardUntilTheEnd() throws Exception {
-		given(hand(10, 5), hand(9, 8));
+		given(10, 9, 5, 8);
+		assertEquals(4, phase(post("bet", "100")));
 		Map<String, Object> reply = post("state");
-		assertOnlyKnownKeys(reply);
-		assertEquals(false, reply.get("newGame"));
-		assertEquals(false, reply.get("gameEnd"));
-		assertNull(reply.get("result"));
-		assertEquals("9", values(reply, "dealer"));
-		assertNull(side(reply, "dealer").get("score"));
-		assertEquals("10 5", values(reply, "player"));
-		assertEquals("15", number(side(reply, "player").get("score")));
-		assertEquals("3", number(cards(reply, "player").get(0).get("type")));
+		assertEquals(false, reply.get("gameLost"));
+		assertEquals(Map.of("score", BigDecimal.ZERO, "chips", BigDecimal.valueOf(1000),
+				"cards", List.of(Map.of("design", "HEART", "value", BigDecimal.valueOf(9)))), side(reply, "dealer"));
+		assertEquals("10 5", values(hand(reply, 0)));
+		assertEquals(15, number(hand(reply, 0).get("score")));
+		assertEquals(900, chips(reply));
 		assertEquals(0, cookies);
 		assertEquals("application/json", type.split(";")[0]);
+		Map<String, Object> end = post("stand");
+		assertEquals(5, phase(end));
+		assertEquals("9 8", values(side(end, "dealer")));
+		assertEquals(17, number(side(end, "dealer").get("score")));
 	}
 
 	@Test
-	void hitAddsOneCardAndStillHidesTheDealer() throws Exception {
-		given(hand(10, 5), hand(9, 8), 2);
+	void hitAddsOneCard() throws Exception {
+		given(10, 9, 5, 8, 2);
+		post("bet", "10");
 		Map<String, Object> reply = post("hit");
-		assertOnlyKnownKeys(reply);
-		assertEquals(false, reply.get("gameEnd"));
-		assertEquals("10 5 2", values(reply, "player"));
-		assertEquals("17", number(side(reply, "player").get("score")));
-		assertEquals("9", values(reply, "dealer"));
-		assertNull(side(reply, "dealer").get("score"));
-		assertNull(reply.get("result"));
+		assertEquals(4, phase(reply));
+		assertEquals("10 5 2", values(hand(reply, 0)));
+		assertEquals("9", values(side(reply, "dealer")));
 	}
 
 	@Test
-	void hitOverTwentyOneEndsTheGame() throws Exception {
-		given(hand(10, 5), hand(9, 8), 13);
-		Map<String, Object> reply = post("hit");
-		assertEquals(true, reply.get("gameEnd"));
-		assertEquals("-1", number(reply.get("result")));
-		assertEquals("25", number(side(reply, "player").get("score")));
-		assertEquals("9 8", values(reply, "dealer"));
+	void doubleDownTakesTheBetAgainAndOneCard() throws Exception {
+		given(5, 9, 6, 8, 10);
+		post("bet", "100");
+		Map<String, Object> reply = post("doubledown");
+		assertEquals(5, phase(reply));
+		assertEquals("5 6 10", values(hand(reply, 0)));
+		assertEquals(1200, chips(reply));
+	}
+
+	@Test
+	void splitMakesTwoHands() throws Exception {
+		given(8, 9, 8, 8, 2, 3);
+		post("bet", "100");
+		Map<String, Object> reply = post("split");
+		assertEquals(List.of("8 2", "8 3"), List.of(values(hand(reply, 0)), values(hand(reply, 1))));
+		assertEquals(800, chips(reply));
+	}
+
+	@Test
+	void surrenderGivesHalfOfTheBetBack() throws Exception {
+		given(10, 9, 6, 8);
+		post("bet", "100");
+		Map<String, Object> reply = post("surrender");
+		assertEquals(5, phase(reply));
+		assertEquals(950, chips(reply));
 	}
 
 	@ParameterizedTest
-	@CsvSource({ "20, 1", "17, 0", "16, -1" })
-	void standShowsEverythingAndTheResult(int playerScore, String result) throws Exception {
-		given(hand(10, playerScore - 10), hand(9, 8));
-		Map<String, Object> reply = post("stand");
-		assertOnlyKnownKeys(reply);
-		assertEquals(true, reply.get("gameEnd"));
-		assertEquals(result, number(reply.get("result")));
-		assertEquals("9 8", values(reply, "dealer"));
-		assertEquals("17", number(side(reply, "dealer").get("score")));
+	@CsvSource({ "insurance, 1000", "declineinsurance, 900" })
+	void insurancePaysWhenTheDealerHasANatural(String func, int chips) throws Exception {
+		given(10, 1, 9, 13);
+		Map<String, Object> offered = post("bet", "100");
+		assertEquals(3, phase(offered));
+		assertEquals("1", values(side(offered, "dealer")));
+		Map<String, Object> reply = post(func);
+		assertEquals(5, phase(reply));
+		assertEquals(chips, chips(reply));
 	}
 
 	@Test
-	void standLetsTheDealerDraw() throws Exception {
-		given(hand(10, 9), hand(9, 3), 4, 2);
-		Map<String, Object> reply = post("stand");
-		assertEquals("9 3 4 2", values(reply, "dealer"));
-		assertEquals("18", number(side(reply, "dealer").get("score")));
-		assertEquals("1", number(reply.get("result")));
-	}
-
-	@Test
-	void aFinishedGameDoesNotChange() throws Exception {
-		given(hand(10, 9), hand(9, 8), 2);
-		post("stand");
-		String end = body;
-		for (String func : List.of("hit", "stand", "state")) {
-			post(func);
-			assertEquals(end, body, func);
-		}
-	}
-
-	@Test
-	void resetDealsAgainInTheSameGame() throws Exception {
-		BlackJack game = given(hand(10, 9), hand(9, 8));
-		game.setTrumpCards(new TrumpCards(0));
+	void resetStartsTheNextRoundInTheSameGame() throws Exception {
+		BettingGame game = given(10, 9, 9, 8);
+		post("bet", "100");
 		post("stand");
 		Map<String, Object> reply = post("reset");
-		assertOnlyKnownKeys(reply);
 		assertSame(game, session.get(KEY));
-		assertEquals(false, reply.get("newGame"));
-		assertEquals(false, reply.get("gameEnd"));
-		assertEquals(2, cards(reply, "player").size());
-		assertEquals(1, cards(reply, "dealer").size());
+		assertEquals(false, reply.get("gameLost"));
+		assertEquals(1, phase(reply));
+		assertEquals(1100, chips(reply));
 	}
 
+	/** Another tab may still show the button for the next round. It must not take the bet of this one. */
 	@ParameterizedTest
-	@ValueSource(strings = { "state", "reset", "hit", "stand" })
-	void dealsANewGameWhenTheSessionHasNone(String func) throws Exception {
-		Map<String, Object> reply = post(func);
-		assertOnlyKnownKeys(reply);
-		assertEquals(true, reply.get("newGame"));
-		assertEquals(false, reply.get("gameEnd"));
-		assertEquals(2, cards(reply, "player").size());
-		assertEquals(1, cards(reply, "dealer").size());
+	@CsvSource({ "9, 4", "1, 3" })
+	void resetDoesNotEndARound(int dealerUp, int phase) throws Exception {
+		given(10, dealerUp, 5, 8);
+		post("bet", "100");
+		String dealt = body;
+		Map<String, Object> reply = post("reset");
+		assertEquals(dealt, body);
+		assertEquals(phase, phase(reply));
+		assertEquals(900, chips(reply));
+	}
+
+	/** The page reads the state again and again, which must not say that a move was refused. */
+	@Test
+	void stateChangesNothing() throws Exception {
+		given(10, 9, 9, 8);
+		post("bet", "100");
+		post("stand");
+		String end = body;
+		post("state");
+		assertEquals(end, body);
+	}
+
+	@Test
+	void passesARefusalOn() throws Exception {
+		given(10, 9, 9, 8);
+		Map<String, Object> reply = post("bet", "15");
+		assertEquals("Invalid bet amount.", game(reply).get("message"));
+		assertEquals(1, phase(reply));
+		assertEquals("Hit is not allowed now.", game(post("hit")).get("message"));
+	}
+
+	/** A bet or a move for a game that is gone is not made in the new one. */
+	@ParameterizedTest
+	@ValueSource(strings = { "state", "reset", "bet", "hit", "stand", "doubledown", "split", "surrender", "insurance",
+			"declineinsurance" })
+	void startsANewGameWhenTheSessionHasNone(String func) throws Exception {
+		Map<String, Object> reply = post(func, "100");
+		assertEquals(!func.equals("state"), reply.get("gameLost"));
+		assertEquals(1, phase(reply));
+		assertEquals(1000, chips(reply));
+		assertEquals("", game(reply).get("message"));
 		assertNotNull(session.get(KEY));
-		assertEquals(false, post("state").get("newGame"));
+		cookie = "known";
+		assertEquals(false, post("state").get("gameLost"));
 	}
 
+	/** A browser that comes back with the cookie of a session that has ended had a game before. */
+	@Test
+	void saysThatTheGameOfAnEndedSessionIsLost() throws Exception {
+		cookie = "ended";
+		assertEquals(true, post("state").get("gameLost"));
+	}
+
+	/** The commands of the engine that the page does not offer yet stay closed. */
 	@ParameterizedTest
-	@ValueSource(strings = { "", "HIT", "gameInit" })
+	@ValueSource(strings = { "", "HIT", "gameInit", "log", "setcpucount", "togglehint" })
 	void refusesAnUnknownFunc(String func) throws Exception {
 		post(func);
 		assertEquals(400, status);
@@ -241,5 +283,18 @@ class FrontControllerTest {
 		clearReply();
 		post(null);
 		assertEquals(400, status);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", "ten", "1.5", "99999999999" })
+	void refusesABetThatIsNoInteger(String amount) throws Exception {
+		given(10, 9, 9, 8);
+		post("bet", amount);
+		assertEquals(400, status);
+		clearReply();
+		post("bet", null);
+		assertEquals(400, status);
+		clearReply();
+		assertEquals(1, phase(post("state")));
 	}
 }

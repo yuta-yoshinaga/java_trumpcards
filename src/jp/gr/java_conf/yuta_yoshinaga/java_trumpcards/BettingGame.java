@@ -65,6 +65,20 @@ public class BettingGame {
 		game = new BettingBlackJack(chips, deckCount, newDeck);
 	}
 
+	/// @brief コマンドを実行せず現在状態を返す
+	/// @fn public synchronized String state()
+	/// @return 現在状態のJSON
+	public synchronized String state() {
+		return JSON.encode(view(null));
+	}
+
+	/// @brief ベット以外の操作を受け付けるラウンド中か返す
+	/// @fn public synchronized boolean inRound()
+	/// @return ベット段階と終了段階以外ならtrue
+	public synchronized boolean inRound() {
+		return game.phase() != BettingBlackJack.PHASE_BET && game.phase() != BettingBlackJack.PHASE_END;
+	}
+
 	/// @brief コマンドを実行してJSON応答を返す
 	/// @fn synchronized String exec(String command, Map<String, ?> options)
 	/// @param[in] command 実行するコマンド
