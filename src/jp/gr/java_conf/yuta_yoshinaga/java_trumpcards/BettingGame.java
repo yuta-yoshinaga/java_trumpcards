@@ -13,16 +13,21 @@ import net.arnx.jsonic.JSON;
 /// @class BettingGame
 /// @brief Go互換ブラックジャックのコマンド窓口と応答変換
 public class BettingGame {
-	private static final Map<String, Class<?>> OPTION_TYPES = Map.of(
+	private static final Map<String, Class<?>> BET_OPTIONS = Map.of(
 		"amount", Integer.class,
 		"perfectPairsBet", Integer.class,
 		"twentyOnePlus3Bet", Integer.class,
-		"handCount", Integer.class,
-		"deckPenetration", Integer.class,
+		"handCount", Integer.class
+	); //!< ベットのオプション名と型
+	private static final Map<String, Class<?>> RULE_OPTIONS = Map.of(
+		"cpuPlayerCount", Integer.class,
+		"countingSystem", Integer.class,
+		"countingEnabled", Boolean.class,
 		"surrenderRule", Integer.class,
+		"deckPenetration", Integer.class,
 		"dealerHitsSoft17", Boolean.class,
 		"doubleAfterSplit", Boolean.class
-	); //!< オプション名と型
+	); //!< ルール設定名と型
 	private final BettingBlackJack game; //!< ブラックジャック状態
 
 	/// @brief シャッフルした標準山札でゲームを作る
@@ -86,7 +91,10 @@ public class BettingGame {
 	private static Map<String, Object> validateOptions(Map<String, ?> options) {
 		Map<String, Object> values = new HashMap<>();
 		for (Map.Entry<String, ?> entry : options.entrySet()) {
-			Class<?> type = OPTION_TYPES.get(entry.getKey());
+			Class<?> type = BET_OPTIONS.get(entry.getKey());
+			if (type == null) {
+				type = RULE_OPTIONS.get(entry.getKey());
+			}
 			if (type == null) {
 				throw new IllegalArgumentException("Unknown option: " + entry.getKey());
 			}
@@ -97,6 +105,21 @@ public class BettingGame {
 			values.put(entry.getKey(), entry.getValue());
 		}
 		return values;
+	}
+
+	/// @brief 指定されたルールをGoの検証順で標準設定に適用する
+	/// @param[in] options 検証済みオプション
+	/// @return 検証済みルール設定
+	private static BettingRules settings(Map<String, Object> options) {
+		BettingRules defaults = BettingRules.DEFAULT;
+		return defaults
+			.withCpuPlayerCount((int) options.getOrDefault("cpuPlayerCount", defaults.cpuPlayerCount()))
+			.withCountingSystem((int) options.getOrDefault("countingSystem", defaults.countingSystem()))
+			.withCountingEnabled((boolean) options.getOrDefault("countingEnabled", defaults.countingEnabled()))
+			.withSurrenderRule((int) options.getOrDefault("surrenderRule", defaults.surrenderRule()))
+			.withDeckPenetration((int) options.getOrDefault("deckPenetration", defaults.deckPenetration()))
+			.withDealerHitsSoft17((boolean) options.getOrDefault("dealerHitsSoft17", defaults.dealerHitsSoft17()))
+			.withDoubleAfterSplit((boolean) options.getOrDefault("doubleAfterSplit", defaults.doubleAfterSplit()));
 	}
 
 	/// @brief コマンドをルール状態に適用する
@@ -111,17 +134,8 @@ public class BettingGame {
 		switch (command) {
 			case "reset" -> {
 				game.reset();
-				if (options.containsKey("dealerHitsSoft17")
-						|| options.containsKey("doubleAfterSplit")
-						|| options.containsKey("deckPenetration")
-						|| options.containsKey("surrenderRule")) {
-					BettingRules replacement = new BettingRules(
-						(boolean) options.getOrDefault("dealerHitsSoft17", BettingRules.DEFAULT.dealerHitsSoft17()),
-						(boolean) options.getOrDefault("doubleAfterSplit", BettingRules.DEFAULT.doubleAfterSplit()),
-						(int) options.getOrDefault("deckPenetration", BettingRules.DEFAULT.deckPenetration()),
-						(int) options.getOrDefault("surrenderRule", BettingRules.SURRENDER_LATE)
-					);
-					game.changeRules(ignored -> replacement);
+				if (options.keySet().stream().anyMatch(RULE_OPTIONS::containsKey)) {
+					game.changeRules(ignored -> settings(options));
 					game.reset();
 				}
 			}
@@ -140,6 +154,9 @@ public class BettingGame {
 			case "togglesoft17" -> game.changeRules(rules -> rules.withDealerHitsSoft17(!rules.dealerHitsSoft17()));
 			case "toggledas" -> game.changeRules(rules -> rules.withDoubleAfterSplit(!rules.doubleAfterSplit()));
 			case "setpenetration" -> game.changeRules(rules -> rules.withDeckPenetration(amount));
+			case "togglecounting" -> game.changeRules(rules -> rules.withCountingEnabled(!rules.countingEnabled()));
+			case "setcountingsystem" -> game.changeRules(rules -> rules.withCountingSystem(amount));
+			case "setcpucount" -> game.changeRules(rules -> rules.withCpuPlayerCount(amount));
 			case "setdeckcount" -> game.setDeckCount(amount);
 			default -> throw new IllegalArgumentException("Unknown command: " + command);
 		}
@@ -187,14 +204,33 @@ public class BettingGame {
 			}
 			out.put("sideBetResults", sideBetResults);
 		}
-		out.put("countingEnabled", false);
-		out.put("countingSystem", 0);
-		out.put("cpuPlayerCount", 0);
-		out.put("runningCount", 0);
-		out.put("trueCount", 0);
+		out.put("countingEnabled", game.rules().countingEnabled());
+		out.put("countingSystem", game.rules().countingSystem());
+		out.put("cpuPlayerCount", game.rules().cpuPlayerCount());
+		out.put("runningCount", game.runningCount());
+		double trueCount = game.trueCount();
+		if (trueCount == Math.rint(trueCount)) {
+			out.put("trueCount", (int) trueCount);
+		} else {
+			out.put("trueCount", trueCount);
+		}
+		if (!game.seats().isEmpty()) {
+			out.put("cpuPlayers", game.seats().stream().map(this::cpuView).toList());
+		}
 		out.put("surrenderRule", game.rules().surrenderRule());
 		addMessage(out, refusal, ended);
 		return out;
+	}
+
+	/// @brief CPU席を応答マップにする。勝敗と増減は、Goと同じく終了後も含めない
+	/// @param[in] seat CPU席
+	/// @return CPU席の応答
+	private Map<String, Object> cpuView(BettingCpuSeat seat) {
+		Map<String, Object> cpu = new LinkedHashMap<>();
+		cpu.put("chips", seat.chips());
+		cpu.put("hands", seat.hands().stream().map(hand -> handView(hand, false)).toList());
+		cpu.put("insuranceBet", seat.insuranceBet());
+		return cpu;
 	}
 
 	/// @brief サイドベット結果を応答マップにする
@@ -263,7 +299,7 @@ public class BettingGame {
 		view.put("isBlackJack", BettingHand.isBlackJack(cards));
 		view.put("canSplit", hand.canSplit());
 		view.put("surrendered", hand.surrendered());
-		view.put("canSurrender", game.rules().surrenderRule() != BettingRules.SURRENDER_NONE && hand.canSurrender());
+		view.put("canSurrender", game.canSurrender(hand));
 		if (ended) {
 			view.put("result", hand.result());
 			view.put("netChange", hand.netChange());

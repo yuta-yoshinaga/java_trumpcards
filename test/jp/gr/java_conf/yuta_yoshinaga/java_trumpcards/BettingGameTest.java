@@ -302,7 +302,7 @@ class BettingGameTest {
 		assertEquals(List.of(1, 6), newDecks);
 	}
 
-	/** An option of a later stage or a misspelt one must not be lost without a word. */
+	/** A misspelt option must not be lost without a word. */
 	@Test
 	void refusesOptionsThatItDoesNotKnowOrOfAnotherType() {
 		BettingGame game = game("s5", "h9", "s6", "h8");
@@ -488,9 +488,206 @@ class BettingGameTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "togglecounting", "setcpucount", "nothing" })
-	void refusesCommandsThatAreNotThereYet(String command) {
+	@ValueSource(strings = { "nothing", "toString", "toggleCounting" })
+	void refusesCommandsThatItDoesNotKnow(String command) {
 		BettingGame game = game("s5", "h9", "s6", "h8");
 		assertThrows(IllegalArgumentException.class, () -> game.exec(command, Map.of()));
+	}
+
+	/** The values are those of ace, 2, 3 and so on to king. */
+	@ParameterizedTest
+	@CsvSource({ "0, -1 1 1 1 1 1 0 0 0 -1 -1 -1 -1, true", "1, -1 1 1 1 1 1 1 0 0 -1 -1 -1 -1, false",
+			"2, -1 1 1 2 2 2 1 0 -1 -2 -2 -2 -2, true", "3, 0 1 1 2 2 2 1 0 -1 -2 -2 -2 -2, true" })
+	void countsEachCard(int system, String values, boolean balanced) {
+		List<Card> suit = cards(IntStream.rangeClosed(1, 13).mapToObj(value -> "s" + value).toList());
+		List<String> counted = suit.stream().map(card -> String.valueOf(BettingCounting.value(card, system))).toList();
+		assertEquals(values, String.join(" ", counted));
+		assertEquals(balanced, BettingCounting.isBalanced(system));
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "-3, 1000, 50", "1.99, 1000, 50", "2, 1000, 100", "2.99, 1000, 100", "3, 1000, 200", "4, 1000, 400",
+			"4.99, 1000, 400", "5, 1000, 800", "20, 1000, 800", "5, 335, 330", "0, 45, 40", "0, 9, 0" })
+	void aComputerPlayerBetsByTheCount(double count, int chips, int bet) {
+		assertEquals(bet, BettingCpuSeat.countingBet(count, chips));
+	}
+
+	private static Map<String, Object> cpu(Map<String, Object> answer) {
+		return map(list(answer.get("cpuPlayers")).get(0));
+	}
+
+	/** You 10 9, dealer 10 7, the computer player 10 10: it stands and wins 50. */
+	@Test
+	void computerPlayersSitDownAtTheNextResetAndKeepTheirChips() {
+		BettingGame game = game("s10", "h10", "s9", "h7", "c10", "d10");
+		assertEquals(false, exec(game, "setcpucount", 1).containsKey("cpuPlayers"));
+		assertEquals(1000, number(cpu(exec(game, "reset")).get("chips")));
+		Map<String, Object> dealt = cpu(exec(game, "bet", 10));
+		assertEquals(List.of(950, 50, 20), List.of(number(dealt.get("chips")), number(hand(dealt, 0).get("bet")),
+				number(hand(dealt, 0).get("score"))));
+		assertEquals(1050, number(cpu(exec(game, "stand")).get("chips")));
+		Map<String, Object> next = cpu(exec(game, "reset"));
+		assertEquals(1050, number(next.get("chips")));
+		assertEquals(1, list(next.get("hands")).size());
+		assertEquals(List.of(), hand(next, 0).get("cards"));
+		assertEquals(0, number(hand(next, 0).get("bet")));
+		assertEquals(1, list(exec(game, "setcpucount", 0).get("cpuPlayers")).size());
+		assertEquals(false, exec(game, "reset").containsKey("cpuPlayers"));
+	}
+
+	/** You 10 9, dealer 10 and a hidden 5, then a 6. */
+	@Test
+	void countsTheHiddenCardOnlyWhenTheDealerShowsIt() {
+		BettingGame game = game("s10", "h10", "s9", "h5", "c6");
+		exec(game, "togglecounting");
+		assertEquals(-2, number(exec(game, "bet", 10).get("runningCount")));
+		assertEquals(0, number(exec(game, "stand").get("runningCount")));
+	}
+
+	@Test
+	void countsTheHiddenCardWhenYouAreBust() {
+		BettingGame game = game("s10", "h10", "s9", "h5", "c8");
+		exec(game, "togglecounting");
+		exec(game, "bet", 10);
+		assertEquals(-1, number(exec(game, "hit").get("runningCount")));
+	}
+
+	@Test
+	void theCountStartsAgainWithAnotherSystemButNotWhenItIsSwitchedOff() {
+		List<String> names = new ArrayList<>(List.of("s10", "h10", "s9", "h7"));
+		names.addAll(Collections.nCopies(20, "c5"));
+		BettingGame game = game(1000, cards(names));
+		exec(game, "togglecounting");
+		exec(game, "bet", 10);
+		exec(game, "stand");
+		assertEquals(-2, number(exec(game, "reset").get("runningCount")));
+		assertEquals(-2, number(exec(game, "togglecounting").get("runningCount")));
+		assertEquals(0, number(exec(game, "setcountingsystem", 2).get("runningCount")));
+	}
+
+	@Test
+	void koHasNoTrueCount() {
+		BettingGame game = game("s10", "h10", "s9", "h7", "c5");
+		exec(game, "togglecounting");
+		exec(game, "setcountingsystem", 1);
+		Map<String, Object> dealt = exec(game, "bet", 10);
+		assertEquals(List.of(-2, 0), List.of(number(dealt.get("runningCount")), number(dealt.get("trueCount"))));
+	}
+
+	@Test
+	void aSplitThatRunsOutOfCardsLeavesTheCount() {
+		BettingGame game = game("s8", "h10", "c8", "h7", "d5");
+		exec(game, "togglecounting");
+		assertEquals(-1, number(exec(game, "bet", 10).get("runningCount")));
+		Map<String, Object> refused = exec(game, "split");
+		assertEquals("deck exhausted", refused.get("message"));
+		assertEquals(-1, number(refused.get("runningCount")));
+	}
+
+	/** The computer player has the fifth and sixth card. You stand on 19. */
+	private Map<String, Object> cpuAfterYouStand(boolean doubleAfterSplit, List<String> names) {
+		BettingGame game = game(1000, cards(names));
+		exec(game, "reset", Map.of("cpuPlayerCount", 1, "doubleAfterSplit", doubleAfterSplit));
+		exec(game, "bet", 10);
+		return cpu(exec(game, "stand"));
+	}
+
+	@Test
+	void aComputerPlayerSplitsUpToFourHands() {
+		List<String> names = new ArrayList<>(List.of("s10", "d6", "s9", "h10", "s8", "h8"));
+		names.addAll(Collections.nCopies(20, "c8"));
+		Map<String, Object> seat = cpuAfterYouStand(true, names);
+		assertEquals(4, list(seat.get("hands")).size());
+		assertEquals(800, number(seat.get("chips")));
+	}
+
+	/** Two eights become 8 3 and 8 10. */
+	@ParameterizedTest
+	@CsvSource({ "true, 100", "false, 50" })
+	void aComputerPlayerDoublesAfterASplitOnlyWhenAllowed(boolean doubleAfterSplit, int bet) {
+		Map<String, Object> seat = cpuAfterYouStand(doubleAfterSplit,
+				List.of("s10", "d6", "s9", "h10", "s8", "h8", "c3", "c10", "d10", "d5"));
+		assertEquals(List.of(21, 18), List.of(number(hand(seat, 0).get("score")), number(hand(seat, 1).get("score"))));
+		assertEquals(List.of(bet, 50), List.of(number(hand(seat, 0).get("bet")), number(hand(seat, 1).get("bet"))));
+	}
+
+	/** With a dealer that hits soft 17, the advice for 17 against an ace is to surrender, which three cards cannot. */
+	@Test
+	void aComputerPlayerThatCannotSurrenderStandsOn17() {
+		BettingGame game = game("s10", "h1", "s9", "h8", "c10", "c2", "d5", "d2");
+		exec(game, "reset", Map.of("cpuPlayerCount", 1, "dealerHitsSoft17", true));
+		exec(game, "bet", 10);
+		exec(game, "declineinsurance");
+		Map<String, Object> seat = cpu(exec(game, "stand"));
+		assertEquals(17, number(hand(seat, 0).get("score")));
+		assertEquals(true, hand(seat, 0).get("stood"));
+	}
+
+	/** The computer player has 10 6 against a ten: it would surrender, and hits when nobody can. */
+	@ParameterizedTest
+	@CsvSource({ "0, 2, true, 975", "2, 3, false, 1050" })
+	void aComputerPlayerSurrendersOnlyWhenAllowed(int rule, int cards, boolean surrendered, int chips) {
+		BettingGame game = game("s10", "h10", "s9", "h8", "c10", "c6", "d5");
+		exec(game, "reset", Map.of("cpuPlayerCount", 1, "surrenderRule", rule));
+		exec(game, "bet", 10);
+		Map<String, Object> seat = cpu(exec(game, "stand"));
+		assertEquals(cards, list(hand(seat, 0).get("cards")).size());
+		assertEquals(surrendered, hand(seat, 0).get("surrendered"));
+		assertEquals(chips, number(seat.get("chips")));
+	}
+
+	/** The aces become 21 and 13 against 18. The 21 wins no more than the bet. */
+	@Test
+	void aComputerPlayerStandsAfterItSplitsAces() {
+		Map<String, Object> seat = cpuAfterYouStand(true,
+				List.of("s10", "h10", "s9", "h8", "s1", "h1", "c10", "c2", "d5"));
+		assertEquals(List.of(21, 13), List.of(number(hand(seat, 0).get("score")), number(hand(seat, 1).get("score"))));
+		assertEquals(List.of(true, true), List.of(hand(seat, 0).get("stood"), hand(seat, 1).get("stood")));
+		assertEquals(1000, number(seat.get("chips")));
+	}
+
+	/** After a round with a count of 7 in KO, the computer player bets 800 of its 950 chips. */
+	private BettingGame gameWithAHighCount(String... nextRound) {
+		List<String> names = new ArrayList<>(List.of("s6", "h6", "s7", "h5", "c7", "c5", "d6"));
+		names.addAll(List.of(nextRound));
+		BettingGame game = game(1000, cards(names));
+		exec(game, "reset", Map.of("cpuPlayerCount", 1, "countingEnabled", true, "countingSystem", 1));
+		exec(game, "bet", 10);
+		assertEquals(7, number(exec(game, "stand").get("runningCount")));
+		exec(game, "reset");
+		return game;
+	}
+
+	@Test
+	void aComputerPlayerWithTooFewChipsTakesNoInsurance() {
+		Map<String, Object> dealt = exec(gameWithAHighCount("s9", "h1", "c9", "h8", "d10", "c10"), "bet", 10);
+		assertEquals(4, number(dealt.get("runningCount")));
+		assertEquals(0, number(cpu(dealt).get("insuranceBet")));
+		assertEquals(150, number(cpu(dealt).get("chips")));
+	}
+
+	/** Eights against a six: it hits instead, and the dealer goes bust. */
+	@Test
+	void aComputerPlayerWithTooFewChipsDoesNotSplit() {
+		BettingGame game = gameWithAHighCount("s9", "h6", "c9", "h10", "d8", "c8", "d5", "d10");
+		exec(game, "bet", 10);
+		Map<String, Object> seat = cpu(exec(game, "stand"));
+		assertEquals(1, list(seat.get("hands")).size());
+		assertEquals(21, number(hand(seat, 0).get("score")));
+		assertEquals(1750, number(seat.get("chips")));
+	}
+
+	@Test
+	void namesTheFirstWrongSettingInTheOrderOfGo() {
+		BettingGame game = game("s5", "h9", "s6", "h8");
+		Map<String, Object> wrong = new HashMap<>(
+				Map.of("deckPenetration", 60, "surrenderRule", 3, "countingSystem", 4, "cpuPlayerCount", 4));
+		assertEquals("CPU player count must be 0-3, got 4", exec(game, "reset", wrong).get("message"));
+		wrong.remove("cpuPlayerCount");
+		assertEquals("counting system must be 0-3, got 4", exec(game, "reset", wrong).get("message"));
+		wrong.remove("countingSystem");
+		assertEquals("surrender rule must be 0-2, got 3", exec(game, "reset", wrong).get("message"));
+		wrong.remove("surrenderRule");
+		assertEquals("deck penetration must be 50 or 75, got 60", exec(game, "reset", wrong).get("message"));
 	}
 }

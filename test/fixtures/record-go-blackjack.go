@@ -4,7 +4,7 @@
 //
 //	go run -buildvcs=false ./cmd/gen picked.json all.json
 //
-// picked.json is go-blackjack.json: the few games that together show every behaviour seen in at least three recorded games.
+// picked.json is go-blackjack.json: the few games that together show every behaviour seen in at least three recorded games, and every one marked rare.
 package main
 
 import (
@@ -15,6 +15,7 @@ import (
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/yuta-yoshinaga/go_trumpcards/internal/adapter/controller"
@@ -162,7 +163,7 @@ func play(r *rand.Rand) game {
 	}
 	deck := g.Decks[0]
 	phase := 1
-	initial := map[string]any{"dealerHitsSoft17": false, "doubleAfterSplit": true, "deckPenetration": 75, "surrenderRule": 0}
+	initial := map[string]any{"dealerHitsSoft17": false, "doubleAfterSplit": true, "deckPenetration": 75, "surrenderRule": 0, "countingEnabled": false, "countingSystem": 0, "cpuPlayerCount": 0}
 	before := initial            // the settings after the last command
 	shown, dealt := decks, decks // the number of decks in the last answer, and at the last reset
 	away := false                // whether the number of decks has changed since the last reset
@@ -172,6 +173,8 @@ func play(r *rand.Rand) game {
 			g.keys[k] = len(g.Steps)
 		}
 	}
+	onlyEmptySeat := false // in the last round, everyone but a seat without cards was bust or had surrendered
+	poorSeats := 0         // the number of seats, if one of them could not bet any more
 	// do runs a command and records the answer.
 	do := func(cmd string, amount *int, options map[string]any) {
 		a := 0
@@ -223,6 +226,12 @@ func play(r *rand.Rand) game {
 			out = it.ToggleDAS()
 		case "setpenetration":
 			out = it.SetDeckPenetration(a)
+		case "togglecounting":
+			out = it.ToggleCounting()
+		case "setcountingsystem":
+			out = it.SetCountingSystem(a)
+		case "setcpucount":
+			out = it.SetCpuPlayerCount(a)
 		case "log":
 			out = it.ActionLog()
 		default:
@@ -231,10 +240,13 @@ func play(r *rand.Rand) game {
 		if cmd == "log" {
 			g.Steps = append(g.Steps, step{Command: cmd, Out: json.RawMessage(out)})
 			flag("log %v", phase == 5)
+			if onlyEmptySeat {
+				flag("log of a round where only a seat without cards is left")
+			}
 			return
 		}
 		type hand struct {
-			Score                                                      int
+			Score, Bet                                                 int
 			Doubled, Busted, IsBlackJack, Surrendered, CanSplit, Stood bool
 			Result                                                     *int
 			Cards                                                      []struct{ Value int }
@@ -253,6 +265,7 @@ func play(r *rand.Rand) game {
 			}
 			SideBetResults   []struct{ BetType, ResultType int }
 			DeckPenetration  int
+			CpuPlayerCount   int
 			DoubleAfterSplit bool
 			Dealer           struct{ Cards []struct{ Value int } }
 		}
@@ -277,7 +290,7 @@ func play(r *rand.Rand) game {
 		}
 		flag("%s %d>%d %s", cmd, phase, o.Phase, o.Message)
 		flag("block %d hands %d", o.DoubleDownBlock, len(o.Hands))
-		flag("hint %d in %d", o.SuggestedAction, o.Phase)
+		flag("hint %d in %d, h17%v", o.SuggestedAction, o.Phase, o.DealerHitsSoft17)
 		if o.Phase == 6 {
 			flag("early surrender of hand %d", o.CurrentHandIdx)
 		}
@@ -333,7 +346,91 @@ func play(r *rand.Rand) game {
 				flag("hint %d at 17 against an ace, more than two cards %v, h17%v", o.SuggestedAction, len(h.Cards) > 2, o.DealerHitsSoft17)
 			}
 		}
-		before = map[string]any{"dealerHitsSoft17": o.DealerHitsSoft17, "doubleAfterSplit": o.DoubleAfterSplit, "deckPenetration": o.DeckPenetration, "surrenderRule": o.SurrenderRule}
+		if o.RunningCount != 0 && !o.CountingEnabled {
+			flag("a count of before while counting is off, %s", cmd)
+		}
+		if o.Message == "deck exhausted" && o.CountingEnabled {
+			flag("%s runs out of cards while counting", cmd)
+		}
+		for _, c := range o.CpuPlayers {
+			if cmd == "bet" && len(c.Hands) > 0 && o.Message == "" {
+				flag("cpu bets %d, counting %v, system %d", c.Hands[0].Bet, o.CountingEnabled, o.CountingSystem)
+			}
+			if len(c.Hands) > 0 && c.Hands[0].Surrendered {
+				flag("cpu surrenders under rule %d in %d", o.SurrenderRule, o.Phase)
+			}
+		}
+		alive, empty := false, false
+		count := o.TrueCount // what the seats decide by
+		if o.CountingSystem == 1 {
+			count = float64(o.RunningCount)
+		}
+		for _, h := range o.Hands {
+			alive = alive || !h.Busted && !h.Surrendered
+		}
+		for _, c := range o.CpuPlayers {
+			if cmd == "reset" && poorSeats == len(o.CpuPlayers) && c.Chips == 1000 {
+				flag("rare: a seat gets new chips")
+			}
+			if cmd == "bet" && o.Phase == 3 && o.CountingEnabled && count >= 3 && c.InsuranceBet == 0 && len(c.Hands[0].Cards) > 0 {
+				flag("rare: a seat has too few chips for insurance")
+			}
+			if c.InsuranceBet > 0 {
+				flag("cpu insurance in %d, system %d, dealer wins %v", o.Phase, o.CountingSystem, len(o.Dealer.Cards) == 2 && o.Dealer.Cards[1].Value >= 10)
+			}
+			for _, h := range c.Hands {
+				if len(h.Cards) == 0 {
+					empty = true
+					continue
+				}
+				alive = alive || !h.Busted && !h.Surrendered
+				if o.Phase != 5 {
+					continue
+				}
+				split, up := len(c.Hands) > 1, o.Dealer.Cards[0].Value
+				hard := make([]int, len(h.Cards)+1) // the total of the first cards, with an ace as 1
+				aces := make([]int, len(h.Cards)+1) // the number of aces among them
+				for i, card := range h.Cards {
+					hard[i+1], aces[i+1] = hard[i]+min(card.Value, 10), aces[i]
+					if card.Value == 1 {
+						aces[i+1]++
+					}
+				}
+				n := len(h.Cards)
+				if split && n == 2 && h.Cards[0].Value == 1 {
+					flag("cpu splits aces, 21 %v", h.Score == 21)
+				}
+				if split && n == 2 && h.Score == 21 {
+					flag("cpu has 21 with two cards after a split")
+				}
+				if !split && n > 2 && h.Cards[0].Value == h.Cards[1].Value && (h.Cards[0].Value == 1 || h.Cards[0].Value == 8) && c.Chips < h.Bet {
+					flag("rare: cpu has too few chips to split")
+				}
+				if split && h.Surrendered {
+					flag("cpu surrenders after a split")
+				}
+				if o.SurrenderRule == 2 && !split && n > 2 && hard[2] >= 15 && hard[2] <= 16 && aces[2] == 0 && up >= 10 {
+					flag("cpu hits %d because nobody can surrender", hard[2])
+				}
+				if n > 3 && hard[3] >= 10 && hard[3] <= 11 && aces[3] == 0 && up >= 2 && up <= 9 {
+					flag("cpu hits %d of three cards, which cannot be doubled", hard[3])
+				}
+				if !split && !h.Doubled && n > 2 && hard[2] >= 10 && hard[2] <= 11 && aces[2] == 0 && up >= 2 && up <= 9 && h.Cards[0].Value != 5 {
+					flag("rare: cpu has too few chips to double")
+				}
+				if n > 2 && h.Score == 18 && hard[n] == 8 && up >= 3 && up <= 6 {
+					flag("cpu stands on a soft 18 of more than two cards")
+				}
+			}
+		}
+		onlyEmptySeat = o.Phase == 5 && !alive && empty
+		poorSeats = 0
+		for _, c := range o.CpuPlayers {
+			if o.Phase == 5 && c.Chips < 10 {
+				poorSeats = len(o.CpuPlayers)
+			}
+		}
+		before = map[string]any{"dealerHitsSoft17": o.DealerHitsSoft17, "doubleAfterSplit": o.DoubleAfterSplit, "deckPenetration": o.DeckPenetration, "surrenderRule": o.SurrenderRule, "countingEnabled": o.CountingEnabled, "countingSystem": o.CountingSystem, "cpuPlayerCount": o.CpuPlayerCount}
 		phase = o.Phase
 	}
 	one := func(v ...int) int { return v[r.Intn(len(v))] }
@@ -353,6 +450,15 @@ func play(r *rand.Rand) game {
 		if r.Intn(2) == 0 {
 			m["surrenderRule"] = one(0, 1, 2, 3)
 		}
+		if r.Intn(3) > 0 {
+			m["countingEnabled"] = r.Intn(4) > 0
+		}
+		if r.Intn(2) == 0 {
+			m["countingSystem"] = one(0, 1, 2, 3, 3, 2, 1, 4)
+		}
+		if r.Intn(3) > 0 {
+			m["cpuPlayerCount"] = one(0, 1, 2, 3, 1, 2, 3, 4)
+		}
 		return m
 	}
 	if r.Intn(4) > 0 {
@@ -361,6 +467,7 @@ func play(r *rand.Rand) game {
 	if r.Intn(3) > 0 {
 		do("togglehint", nil, nil)
 	}
+	settings = append(settings, "togglecounting", "setcountingsystem", "setcpucount")
 	other := append([]string{"reset", "hit", "stand", "doubledown", "split", "insurance", "declineinsurance", "surrender", "earlysurrender", "declineearlysurrender", "bet", "log"}, settings...)
 	for i := 0; i < 25; i++ {
 		cmd := ""
@@ -405,6 +512,10 @@ func play(r *rand.Rand) game {
 			amount = num(0, 1, 1, 2, 3)
 		case "setdeckcount":
 			amount = num(1, 2, 4, 6, 8, 3, 0)
+		case "setcountingsystem":
+			amount = num(0, 1, 2, 3, 4)
+		case "setcpucount":
+			amount = num(0, 1, 2, 3, 4)
 		case "setpenetration":
 			amount = num(50, 75, 50, 0, 60)
 		}
@@ -525,7 +636,7 @@ func main() {
 		for i, g := range all {
 			n, last := 0, 0
 			for k, at := range g.keys {
-				if !seen[k] && count[k] >= 3 {
+				if !seen[k] && (count[k] >= 3 || strings.HasPrefix(k, "rare")) {
 					n++
 					last = max(last, at)
 				}
