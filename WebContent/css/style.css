@@ -7,6 +7,12 @@ body {
     padding: 15px;
 }
 
+.chips {
+    width: 100%;
+    margin: 0 auto 8px;
+    font-weight: 700;
+}
+
 .trumpcards_field {
     box-sizing: border-box;
     width: 100%;
@@ -18,6 +24,11 @@ body {
 
 .hand {
     margin: 0 0 18px;
+}
+
+.hand[aria-current="true"] {
+    border: 3px solid #fff;
+    padding: 4px;
 }
 
 .hand-heading {
@@ -32,6 +43,13 @@ body {
     margin-bottom: 10px;
     color: #fff;
     font-size: 20px;
+}
+
+.insurance,
+.hand-bet,
+.hand-result {
+    color: #fff;
+    font-weight: 700;
 }
 
 .cards {
@@ -61,29 +79,45 @@ body {
     font-size: 18px;
 }
 
+.bet_form {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 12px auto;
+}
+
+.bet_form input {
+    width: 100px;
+}
+
 .btn_field {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
     width: 100%;
     margin: 20px auto;
 }
 
-.btn_field > div {
+.btn_field > button {
     box-sizing: border-box;
-    flex: 1 1 25%;
-    min-width: 0;
-    padding: 0 3px;
-    text-align: center;
+    flex: 1 1 auto;
+    max-width: 12rem;
+    white-space: nowrap;
 }
 
-.btn_field button {
-    width: 100%;
-    padding-right: 4px;
-    padding-left: 4px;
-    white-space: nowrap;
+.trumpcards_field:empty {
+    display: none;
+}
+
+[hidden] {
+    display: none !important;
 }
 
 @media (min-width: 800px) {
     .trumpcards_field,
+    .chips,
     .btn_field {
         max-width: 1000px;
     }
