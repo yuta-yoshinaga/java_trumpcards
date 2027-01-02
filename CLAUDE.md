@@ -34,6 +34,7 @@ Compile before starting the command-line game with Docker. `docker run -p 8080:8
 - `BlackJackMain` is the command-line entry point. It reads hit, stand, reset, and quit commands and displays game status.
 - `FrontController` is the servlet for the browser version. `POST /FrontController` takes `func=state|reset|hit|stand` and keeps the game only in the session. A session without a game gets a new one, and the reply says so with `newGame`.
 - `GameView` builds the reply. Until the game ends it leaves out the dealer's second card and score, so never turn `BlackJack`, `Player`, or `TrumpCards` into JSON directly and never put a game in a cookie.
+- `BettingGame`, `BettingBlackJack`, and `BettingHand` hold the basic rules of `go_trumpcards`; supported commands give the same replies, other commands throw `IllegalArgumentException`, and the page and command-line game do not use them yet.
 - The image runs the WAR on the official `tomcat` image. The `Dockerfile` edits its `server.xml`: the port comes from `PORT`, as Render requires. A new Tomcat line also changes `jakarta.servlet-api` in `pom.xml`, so Renovate does not open major Tomcat updates.
 - `CrossSiteFilter`, `NoCacheFilter`, `SecureHeadersFilter`, and `SessionCookieListener` protect requests and set headers.
 - `WebContent/` is the page. `js/func.js` only draws replies; rules stay in Java. jQuery, Bootstrap, and Bootswatch are WebJars; their versions are set in `pom.xml` properties and substituted into `index.html` during the Maven build, so opening the source file directly does not work. Card images are CC0 copies from `go_trumpcards`; record the source and license of any image in `WebContent/images/README.md`.
@@ -46,6 +47,7 @@ Compile before starting the command-line game with Docker. `docker run -p 8080:8
 - Aim for at least 80% line coverage for each changed class. `BlackJackMain` is excluded because it uses `Scanner` and `System.exit`.
 - Existing tests record current behavior. Change their expected values only when the behavior is meant to change.
 - At 21 each, a natural (21 with two cards) beats a 21 with more cards, for the player and for the dealer. Two naturals tie. This matches `go_trumpcards`.
+- `test/fixtures/go-blackjack-basic.json` records Go replies, is regenerated with `record-go-blackjack-basic.go` beside it, and must not be edited by hand.
 
 ## File care
 
