@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 /// @class BettingBlackJack
 /// @brief Go互換のブラックジャックの状態とルール
@@ -29,7 +30,6 @@ public class BettingBlackJack {
 	static final int MAX_BET = 10000; //!< 最高賭け金
 	static final int BLACKJACK_SCORE = 21; //!< ブラックジャックの点数
 	static final int DEALER_STAND_SCORE = 17; //!< ディーラーが止まる点数
-	static final int NO_SURRENDER_STAND_SCORE = 17; //!< 降りられない手札に、ヒットではなくスタンドを勧める点数
 	static final int MAX_FIRST_HANDS = 3; //!< 一度に賭けられる手札数の上限
 	static final int MAX_HANDS = 4; //!< 一ラウンドの最大手札数
 	static final int MAX_MULTI_HANDS = 8; //!< 複数手札開始時の最大手札数
@@ -40,6 +40,8 @@ public class BettingBlackJack {
 	private int chips; //!< プレイヤーのチップ
 	private List<BettingHand> hands = new ArrayList<>(List.of(new BettingHand(List.of(), 0, false))); //!< プレイヤー手札
 	private List<Card> dealer = new ArrayList<>(); //!< ディーラー手札
+	private List<BettingCpuSeat> seats = new ArrayList<>(); //!< コンピュータ席
+	private int runningCount; //!< ランニングカウント
 	private int currentHandIdx; //!< 操作中の手札位置
 	private int insuranceBet; //!< インシュランス額
 	private boolean insuranceAvailable; //!< このラウンドでインシュランスを選べたか
@@ -214,6 +216,7 @@ public class BettingBlackJack {
 		if (deckCountChanged || (deck.size() - drawn) * 100 < deck.size() * (100 - rules.deckPenetration())) {
 			replaceDeck();
 		}
+		resetSeats();
 	}
 
 	/// @brief 現在のデッキ数で山札を置き換える
@@ -221,6 +224,7 @@ public class BettingBlackJack {
 		deck = newDeck.apply(deckCount);
 		deckCountChanged = false;
 		drawn = 0;
+		runningCount = 0;
 	}
 
 	/// @brief 賭けを受けてカードを配り、サイドベットを精算する
@@ -241,8 +245,15 @@ public class BettingBlackJack {
 		twentyOnePlus3Bet = t3Bet;
 		settleSideBets();
 		append(0, "bet", "bet", Map.of("amount", Integer.toString(amount)), List.of());
+		for (BettingCpuSeat seat : seats) {
+			seat.bet(this, decisionCount());
+		}
+		countDealtCards();
 		if (dealer.getFirst().getValue() == 1) {
 			insuranceAvailable = true;
+			for (BettingCpuSeat seat : seats) {
+				seat.insure(decisionCount());
+			}
 			phase = PHASE_INSURANCE;
 		} else {
 			afterInsurance();
@@ -311,6 +322,7 @@ public class BettingBlackJack {
 		require(phase == PHASE_ACTION, "Hit is not allowed now.");
 		Card card = draw();
 		current().addCard(card);
+		count(card);
 		append(0, "hit", "hit", Map.of(), List.of(card));
 		if (current().busted()) {
 			advance();
@@ -342,6 +354,7 @@ public class BettingBlackJack {
 		hand.setBet(hand.bet() * 2);
 		hand.markDoubled();
 		hand.addCard(card);
+		count(card);
 		if (!hand.busted()) {
 			hand.stand();
 		}
@@ -367,6 +380,8 @@ public class BettingBlackJack {
 		chips -= hand.bet();
 		hands.set(currentHandIdx, left);
 		hands.add(currentHandIdx + 1, right);
+		count(firstDraw);
+		count(secondDraw);
 		append(0, "split", "split");
 		if (first.getValue() == 1) {
 			left.stand();
@@ -449,6 +464,9 @@ public class BettingBlackJack {
 	/// @fn private void afterInsurance()
 	private void afterInsurance() {
 		if (rules.surrenderRule() == BettingRules.SURRENDER_EARLY) {
+			for (BettingCpuSeat seat : seats) {
+				seat.surrenderEarly(this);
+			}
 			phase = PHASE_EARLY_SURRENDER;
 			currentHandIdx = 0;
 			return;
@@ -465,6 +483,10 @@ public class BettingBlackJack {
 				return;
 			}
 		}
+		for (BettingCpuSeat seat : seats) {
+			seat.play(this);
+		}
+		count(dealer.get(1));
 		dealerPlayIfNeeded();
 		finish();
 	}
@@ -472,12 +494,13 @@ public class BettingBlackJack {
 	/// @brief ルールに従ってディーラーを進行させる
 	/// @fn private void dealerPlayIfNeeded()
 	private void dealerPlayIfNeeded() {
-		if (hands.stream().allMatch(hand -> hand.busted() || hand.surrendered())) {
+		if (allHands().allMatch(hand -> hand.busted() || hand.surrendered())) {
 			return;
 		}
 		while (dealerMustHit() && drawn < deck.size()) {
 			Card card = draw();
 			dealer.add(card);
+			count(card);
 			append(-1, "dealerhit", "dealerHit", Map.of(), List.of(card));
 		}
 		append(-1, "dealerstand", "dealerStand");
@@ -491,22 +514,10 @@ public class BettingBlackJack {
 			chips += insuranceBet * 3;
 		}
 		for (BettingHand hand : hands) {
-			int result = judge(hand, dealerNatural);
-			hand.setResult(result);
-			if (hand.surrendered()) {
-				hand.setNetChange(-(hand.bet() - hand.bet() / 2));
-			} else {
-				int net = 0;
-				if (result == RESULT_LOSE) {
-					net = -hand.bet();
-				} else if (result == RESULT_WIN && hand.natural()) {
-					net = hand.bet() * 3 / 2;
-				} else if (result == RESULT_WIN) {
-					net = hand.bet();
-				}
-				hand.setNetChange(net);
-				chips += hand.bet() + net;
-			}
+			chips += settle(hand);
+		}
+		for (BettingCpuSeat seat : seats) {
+			seat.settle(this, dealerNatural);
 		}
 		phase = PHASE_END;
 		int result = hands.getFirst().result();
@@ -519,6 +530,25 @@ public class BettingBlackJack {
 			detail = "resultLose";
 		}
 		append(-1, "result", detail);
+	}
+
+	/// @brief 一手札を判定して戻り額を返す
+	/// @param[in] hand 精算する手札
+	/// @return 賭け金を含む戻り額
+	int settle(BettingHand hand) {
+		boolean dealerNatural = BettingHand.isBlackJack(dealer);
+		int result = judge(hand, dealerNatural);
+		hand.setResult(result);
+		if (hand.surrendered()) {
+			hand.setNetChange(-(hand.bet() - hand.bet() / 2));
+			return 0;
+		}
+		int net = result * hand.bet();
+		if (result == RESULT_WIN && hand.natural()) {
+			net = hand.bet() * 3 / 2;
+		}
+		hand.setNetChange(net);
+		return hand.bet() + net;
 	}
 
 	/// @brief ディーラーと手札の勝敗を判定する
@@ -542,14 +572,87 @@ public class BettingBlackJack {
 		return Boolean.compare(hand.natural(), dealerNatural);
 	}
 
-	/// @brief 山札位置を進めてカードを引く
-	/// @fn private Card draw()
-	/// @return 引いたカード
-	private Card draw() {
+	/// @brief 山札が残っていればカードを引く
+	/// @return 引いたカード。枯渇時はnull
+	Card tryDraw() {
 		if (drawn >= deck.size()) {
-			throw new BettingRuleException("deck exhausted");
+			return null;
 		}
 		return deck.get(drawn++);
+	}
+
+	/// @brief 山札からカードを引き、枯渇時に拒否する
+	/// @return 引いたカード
+	private Card draw() {
+		Card card = tryDraw();
+		if (card == null) {
+			throw new BettingRuleException("deck exhausted");
+		}
+		return card;
+	}
+
+	/// @brief 可視カードをカウントする
+	/// @param[in] card 数えるカード
+	void count(Card card) {
+		if (rules.countingEnabled()) {
+			runningCount += BettingCounting.value(card, rules.countingSystem());
+		}
+	}
+
+	/// @brief ランニングカウントを返す
+	/// @return ランニングカウント
+	int runningCount() {
+		return runningCount;
+	}
+
+	/// @brief 残り山札数からトゥルーカウントを返す
+	/// @return トゥルーカウント
+	double trueCount() {
+		if (!BettingCounting.isBalanced(rules.countingSystem())) {
+			return 0;
+		}
+		return runningCount / Math.max(1.0, (deck.size() - drawn) / 52.0);
+	}
+
+	/// @brief CPUが賭け金とインシュランスを決めるカウントを返す
+	/// @return 数えないときは0、KOではランニングカウント、ほかはトゥルーカウント
+	private double decisionCount() {
+		if (!rules.countingEnabled()) {
+			return 0;
+		}
+		return BettingCounting.isBalanced(rules.countingSystem()) ? trueCount() : runningCount;
+	}
+
+	/// @brief 全員の手札を、プレイヤー、CPUの順に返す
+	/// @return 手札
+	private Stream<BettingHand> allHands() {
+		return Stream.concat(hands.stream(), seats.stream().flatMap(seat -> seat.hands().stream()));
+	}
+
+	/// @brief 配ったカードのうち、見えているものをすべて数える
+	private void countDealtCards() {
+		allHands().flatMap(hand -> hand.cards().stream()).forEach(this::count);
+		count(dealer.getFirst());
+	}
+
+	/// @brief CPU席を設定数に合わせて初期化する
+	private void resetSeats() {
+		if (seats.size() != rules.cpuPlayerCount()) {
+			seats = new ArrayList<>();
+			for (int index = 0; index < rules.cpuPlayerCount(); index++) {
+				seats.add(new BettingCpuSeat());
+			}
+		} else {
+			for (BettingCpuSeat seat : seats) {
+				seat.reset();
+			}
+		}
+	}
+
+	/// @brief コンピュータ席を返す
+	/// @return 変更できない席一覧
+	List<BettingCpuSeat> seats() {
+		return List.copyOf(seats);
 	}
 
 	/// @brief カードも付随する値もない操作を記録する
@@ -616,7 +719,11 @@ public class BettingBlackJack {
 	/// @param[in] change 現在値から新しい設定を作る関数
 	void changeRules(UnaryOperator<BettingRules> change) {
 		require(phase == PHASE_BET, "Config can only be changed during the bet phase.");
-		rules = change.apply(rules);
+		BettingRules changed = change.apply(rules);
+		if (changed.countingSystem() != rules.countingSystem()) {
+			runningCount = 0;
+		}
+		rules = changed;
 	}
 
 	/// @brief デッキ数を検証して変更する
@@ -641,19 +748,30 @@ public class BettingBlackJack {
 		}
 		if (phase == PHASE_EARLY_SURRENDER) {
 			BettingHand hand = current();
-			return BettingStrategy.advise(hand, dealer.getFirst(), rules.dealerHitsSoft17()) == BettingStrategy.SURRENDER
+			return advise(hand) == BettingStrategy.SURRENDER
 					? BettingStrategy.SURRENDER : BettingStrategy.STAND;
 		}
 		if (phase != PHASE_ACTION) {
 			return BettingStrategy.NONE;
 		}
 		BettingHand hand = current();
+		return advise(hand);
+	}
+
+	/// @brief 手札がサレンダー可能か返す
+	/// @param[in] hand 判定する手札
+	/// @return 可能ならtrue
+	boolean canSurrender(BettingHand hand) {
+		return rules.surrenderRule() != BettingRules.SURRENDER_NONE && hand.canSurrender();
+	}
+
+	/// @brief ルールに従った推奨操作を返す
+	/// @param[in] hand 判定する手札
+	/// @return 推奨操作番号
+	int advise(BettingHand hand) {
 		int action = BettingStrategy.advise(hand, dealer.getFirst(), rules.dealerHitsSoft17());
-		if (action == BettingStrategy.SURRENDER
-				&& (rules.surrenderRule() == BettingRules.SURRENDER_NONE || !hand.canSurrender())) {
-			return hand.score() >= NO_SURRENDER_STAND_SCORE ? BettingStrategy.STAND : BettingStrategy.HIT;
-		}
-		return action;
+		return action == BettingStrategy.SURRENDER && !canSurrender(hand)
+				? BettingStrategy.unavailableSurrenderAdvice(hand) : action;
 	}
 
 	/// @brief 条件に違反した操作を拒否する

@@ -5,6 +5,7 @@ import java.util.List;
 /// @class BettingStrategy
 /// @brief ブラックジャック基本戦略
 public final class BettingStrategy {
+	private static final int NO_SURRENDER_STAND_SCORE = 17; //!< 降りられない手札に、ヒットではなくスタンドを勧める点数
 	static final int NONE = 0; //!< 助言なし
 	static final int HIT = 1; //!< ヒット
 	static final int STAND = 2; //!< スタンド
@@ -79,6 +80,13 @@ public final class BettingStrategy {
 			}
 		}
 		return HARD[Math.min(score, 17) - 5].charAt(dealer) - '0';
+	}
+
+	/// @brief 実行できないサレンダー助言をヒットかスタンドに置き換える
+	/// @param[in] hand 判定する手札
+	/// @return 17以上ならスタンド、それ以外ならヒット
+	static int unavailableSurrenderAdvice(BettingHand hand) {
+		return hand.score() >= NO_SURRENDER_STAND_SCORE ? STAND : HIT;
 	}
 
 	/// @brief ディーラー札を戦略表の列番号に変換する
